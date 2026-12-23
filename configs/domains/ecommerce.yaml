@@ -1,0 +1,43 @@
+# E-Commerce Domain Profile
+
+domain: ecommerce
+description: "E-commerce platform testing profile (Auth, Products, Cart, Checkout, Orders)"
+
+patterns:
+  auth:
+    - { path: "/auth/register", method: "POST", priority: 1 }
+    - { path: "/auth/login", method: "POST", priority: 2 }
+    - { path: "/auth/refresh", method: "POST", priority: 3 }
+    - { path: "/auth/logout", method: "POST", priority: 99 }
+  users:
+    - { path: "/users/me", method: "GET", priority: 4 }
+    - { path: "/users/me", method: "PUT", priority: 5 }
+  products:
+    - { path: "/products", method: "GET", priority: 6 }
+    - { path: "/products/{id}", method: "GET", priority: 7 }
+    - { path: "/categories", method: "GET" }
+  cart:
+    - { path: "/cart", method: "GET", priority: 8 }
+    - { path: "/cart/items", method: "POST", priority: 9 }
+    - { path: "/cart/items/{id}", method: "PUT", priority: 10 }
+    - { path: "/cart/items/{id}", method: "DELETE" }
+  orders:
+    - { path: "/checkout", method: "POST", priority: 11 }
+    - { path: "/orders", method: "GET", priority: 12 }
+    - { path: "/orders/{id}", method: "GET", priority: 13 }
+
+flows:
+  - name: "Customer Registration & Login"
+    steps:
+      - { endpoint: "POST /auth/register", captures: ["userId"] }
+      - { endpoint: "POST /auth/login", captures: ["token"] }
+      - { endpoint: "GET /users/me", requires: ["token"] }
+
+  - name: "Complete Purchase"
+    steps:
+      - { endpoint: "POST /auth/login", captures: ["token"] }
+      - { endpoint: "GET /products", captures: ["productId"] }
+      - { endpoint: "POST /cart/items", body: { productId: "$productId", quantity: 1 } }
+      - { endpoint: "POST /checkout", captures: ["orderId"] }
+      - { endpoint: "GET /orders/{id}", params: { id: "$orderId" } }
+

@@ -1,0 +1,284 @@
+import crypto from 'node:crypto';
+import {
+  COMMUNITY_LIMITS,
+  PRO_LIMITS,
+  LicensePayloadSchema,
+  type LicenseFeature,
+  type LicensePayload,
+  type LicensePlan,
+  type LicenseStatus,
+} from '@argus/shared';
+
+export const DEFAULT_ARGUS_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAU3gLu/igSdEA/BtLWvvS1N2bcmxrgk4wvGkPBfAsQGM=
+-----END PUBLIC KEY-----`;
+
+export const ALL_LICENSE_FEATURES: LicenseFeature[] = [
+  'load_high_concurrency',
+  'executive_audit_report',
+  'ci_junit_gate',
+  'custom_branding',
+  'team_on_premise',
+];
+
+function toBase64Url(buf: Buffer): string {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(input: string): Buffer {
+  const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  return Buffer.from(normalized + padding, 'base64');
+}
+
+function getEffectivePublicKey(override?: string): string {
+  const envKey = process.env.ARGUS_LICENSE_PUBLIC_KEY;
+  if (override && override.trim()) return override.trim();
+  if (envKey && envKey.trim()) return envKey.replace(/\\n/g, '\n').trim();
+  return DEFAULT_ARGUS_PUBLIC_KEY_PEM;
+}
+
+export function getPlanEntitlements(
+  plan: LicensePlan,
+  customFeatures?: LicenseFeature[]
+): { features: Record<LicenseFeature, boolean>; limits: { maxVus: number; maxRps: number } } {
+  const allFalse: Record<LicenseFeature, boolean> = {
+    load_high_concurrency: false,
+    executive_audit_report: false,
+    ci_junit_gate: false,
+    custom_branding: false,
+    team_on_premise: false,
+  };
+
+  if (plan === 'community') {
+    return {
+      features: allFalse,
+      limits: { maxVus: COMMUNITY_LIMITS.maxVus, maxRps: COMMUNITY_LIMITS.maxRps },
+    };
+  }
+
+  const features: Record<LicenseFeature, boolean> = {
+    load_high_concurrency: true,
+    executive_audit_report: true,
+    ci_junit_gate: true,
+    custom_branding: plan === 'pro' || plan === 'team' || plan === 'enterprise' || plan === 'trial',
+    team_on_premise: plan === 'team' || plan === 'enterprise',
+  };
+
+  if (Array.isArray(customFeatures) && customFeatures.length > 0) {
+    for (const key of ALL_LICENSE_FEATURES) {
+      features[key] = customFeatures.includes(key);
+    }
+  }
+
+  return {
+    features,
+    limits: { maxVus: PRO_LIMITS.maxVus, maxRps: PRO_LIMITS.maxRps },
+  };
+}
+
+export function signLicensePayload(payload: LicensePayload, privateKeyPem: string): string {
+  const validated = LicensePayloadSchema.parse(payload);
+  const encodedPayload = toBase64Url(Buffer.from(JSON.stringify(validated), 'utf8'));
+  const signingInput = `ARGUS1.${encodedPayload}`;
+  const sig = crypto.sign(null, Buffer.from(signingInput, 'utf8'), privateKeyPem);
+  return `${signingInput}.${toBase64Url(sig)}`;
+}
+
+export function verifyLicenseKey(
+  token: string,
+  options?: { publicKeyPem?: string; now?: Date }
+): {
+  valid: boolean;
+  expired: boolean;
+  payload?: LicensePayload;
+  daysRemaining: number | null;
+  error?: string;
+} {
+  const trimmed = (token || '').trim();
+  const parts = trimmed.split('.');
+  if (parts.length !== 3 || parts[0] !== 'ARGUS1') {
+    return {
+      valid: false,
+      expired: false,
+      daysRemaining: null,
+      error: 'Invalid license key format (expected ARGUS1.<payload>.<signature>).',
+    };
+  }
+
+  const [, encodedPayload, encodedSig] = parts;
+  const signingInput = `ARGUS1.${encodedPayload}`;
+  const publicKeyPem = getEffectivePublicKey(options?.publicKeyPem);
+
+  try {
+    const sigBuf = fromBase64Url(encodedSig);
+    const sigOk = crypto.verify(null, Buffer.from(signingInput, 'utf8'), publicKeyPem, sigBuf);
+    if (!sigOk) {
+      return {
+        valid: false,
+        expired: false,
+        daysRemaining: null,
+        error: 'License signature verification failed.',
+      };
+    }
+
+    const rawJson = JSON.parse(fromBase64Url(encodedPayload).toString('utf8'));
+    const parsed = LicensePayloadSchema.safeParse(rawJson);
+    if (!parsed.success) {
+      return {
+        valid: false,
+        expired: false,
+        daysRemaining: null,
+        error: 'License payload schema is invalid.',
+      };
+    }
+
+    const payload = parsed.data;
+    const now = options?.now || new Date();
+    let expired = false;
+    let daysRemaining: number | null = null;
+
+    if (payload.expiresAt) {
+      const expMs = new Date(payload.expiresAt).getTime();
+      if (!Number.isFinite(expMs)) {
+        return {
+          valid: false,
+          expired: false,
+          daysRemaining: null,
+          error: 'License expiration timestamp is invalid.',
+        };
+      }
+      const diffMs = expMs - now.getTime();
+      daysRemaining = Math.max(0, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
+      expired = diffMs <= 0;
+    }
+
+    return {
+      valid: !expired,
+      expired,
+      payload,
+      daysRemaining,
+      ...(expired ? { error: `License expired on ${payload.expiresAt}.` } : {}),
+    };
+  } catch (err: any) {
+    return {
+      valid: false,
+      expired: false,
+      daysRemaining: null,
+      error: err?.message || 'Failed to parse license key.',
+    };
+  }
+}
+
+export function buildCommunityLicenseStatus(trialAvailable: boolean, error?: string): LicenseStatus {
+  const ent = getPlanEntitlements('community');
+  return {
+    plan: 'community',
+    valid: true,
+    source: 'community',
+    licensedTo: null,
+    email: null,
+    seats: null,
+    licenseId: null,
+    issuedAt: null,
+    expiresAt: null,
+    daysRemaining: null,
+    expired: false,
+    trialAvailable,
+    features: ent.features,
+    limits: ent.limits,
+    ...(error ? { error } : {}),
+  };
+}
+
+export function buildLocalTrialStatus(
+  trial: { email: string; organization?: string | null; startedAt: string; expiresAt: string },
+  now = new Date()
+): LicenseStatus {
+  const expMs = new Date(trial.expiresAt).getTime();
+  const diffMs = expMs - now.getTime();
+  const expired = !Number.isFinite(expMs) || diffMs <= 0;
+  const daysRemaining = Number.isFinite(expMs) ? Math.max(0, Math.ceil(diffMs / (24 * 60 * 60 * 1000))) : 0;
+
+  if (expired) {
+    return {
+      ...buildCommunityLicenseStatus(false, 'Your 14-day Pro Trial has expired.'),
+      email: trial.email,
+      licensedTo: trial.organization || trial.email,
+      issuedAt: trial.startedAt,
+      expiresAt: trial.expiresAt,
+      daysRemaining: 0,
+      expired: true,
+    };
+  }
+
+  const ent = getPlanEntitlements('trial');
+  return {
+    plan: 'trial',
+    valid: true,
+    source: 'local_trial',
+    licensedTo: trial.organization || trial.email,
+    email: trial.email,
+    seats: 1,
+    licenseId: 'local_trial',
+    issuedAt: trial.startedAt,
+    expiresAt: trial.expiresAt,
+    daysRemaining,
+    expired: false,
+    trialAvailable: false,
+    features: ent.features,
+    limits: ent.limits,
+  };
+}
+
+export function buildSignedLicenseStatus(
+  token: string,
+  source: 'env' | 'stored_key',
+  trialAvailable: boolean,
+  options?: { publicKeyPem?: string; now?: Date }
+): LicenseStatus {
+  const verified = verifyLicenseKey(token, options);
+  if (!verified.payload) {
+    return buildCommunityLicenseStatus(trialAvailable, verified.error);
+  }
+
+  const { payload, expired, daysRemaining } = verified;
+  if (expired) {
+    const fallback = getPlanEntitlements('community');
+    return {
+      plan: 'community',
+      valid: false,
+      source,
+      licensedTo: payload.licensedTo,
+      email: payload.email ?? null,
+      seats: payload.seats ?? null,
+      licenseId: payload.id,
+      issuedAt: payload.issuedAt,
+      expiresAt: payload.expiresAt,
+      daysRemaining: 0,
+      expired: true,
+      trialAvailable,
+      features: fallback.features,
+      limits: fallback.limits,
+      error: verified.error,
+    };
+  }
+
+  const ent = getPlanEntitlements(payload.plan, payload.features);
+  return {
+    plan: payload.plan,
+    valid: true,
+    source,
+    licensedTo: payload.licensedTo,
+    email: payload.email ?? null,
+    seats: payload.seats ?? null,
+    licenseId: payload.id,
+    issuedAt: payload.issuedAt,
+    expiresAt: payload.expiresAt,
+    daysRemaining,
+    expired: false,
+    trialAvailable: false,
+    features: ent.features,
+    limits: ent.limits,
+  };
+}

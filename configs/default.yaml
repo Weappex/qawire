@@ -1,0 +1,51 @@
+# Argus Default Configuration
+
+server:
+  port: 4700
+  host: 0.0.0.0
+  cors:
+    origins: ["http://localhost:3000"]
+
+database:
+  path: ./data/argus.db
+
+llm:
+  provider: gemini          # gemini | openai | claude | ollama
+  model: gemini-2.5-flash
+  temperature: 0.1
+  maxTokens: 4096
+  cache:
+    enabled: true
+    ttl: 86400              # 24 hours
+
+testing:
+  defaults:
+    timeout: 30000          # 30s per request
+    retries: 2              # Retry transient failures (0, 429, 502, 503, 504)
+    retryDelay: 1000        # Exponential backoff base delay (ms)
+    parallelism: 1          # Sequential by default (for stateful DAG flows)
+    rateLimit: 10           # Max 10 requests per second
+    cleanupAfterRun: true   # Delete test-created resources in LIFO order
+
+  assertions:
+    strictSchema: false
+    timingThreshold: 5000
+
+  security:
+    enabled: true
+    sqlInjection: true
+    xss: true
+    bola: true
+    massAssignment: true
+    dataExposure: true
+
+reporting:
+  defaultFormat: html
+  includeRequestBodies: true
+  includeResponseBodies: true
+  maxResponseBodySize: 10240
+
+logging:
+  level: info
+  prettyPrint: true
+

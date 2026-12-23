@@ -1,0 +1,46 @@
+name: Argus Autonomous API QA
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  argus-api-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Start your target API server in background
+        run: |
+          # Replace with your API startup command (e.g., docker compose up -d api && wait for /health)
+          echo "Start target API here before running Argus"
+
+      - name: Run Argus CI Suite
+        env:
+          ARGUS_AUTH_TOKEN: ${{ secrets.ARGUS_AUTH_TOKEN }}
+          ARGUS_TENANT_ID: ${{ vars.ARGUS_TENANT_ID || 'default' }}
+        run: |
+          pnpm argus test \
+            --config .argus/config.json \
+            --auto-refine \
+            --fail-under 80 \
+            --report markdown \
+            --save-report argus-report.md
+
+      - name: Upload Categorized Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: argus-api-qa-report
+          path: argus-report.md

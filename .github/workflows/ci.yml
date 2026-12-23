@@ -1,0 +1,38 @@
+name: Argus CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm via Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.14.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Run unit and integration tests
+        run: |
+          pnpm --filter @argus/core test
+          pnpm --filter @argus/mcp test
+          pnpm --filter @argus/server test
+
+      - name: Build Docker image
+        run: docker build -t argus:ci .

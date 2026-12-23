@@ -1,0 +1,28 @@
+GNU AFFERO GENERAL PUBLIC LICENSE
+Version 3, 19 November 2007
+
+Copyright (C) 2026 Argus Contributors
+
+Argus Community Edition is dual-licensed:
+
+1. Open-Source License (AGPL-3.0-or-later)
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU Affero General Public License as published
+   by the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU Affero General Public License for more details.
+
+   Full license text: https://www.gnu.org/licenses/agpl-3.0.txt
+
+2. Commercial License (Pro / Team / Enterprise)
+   Organizations wishing to use Argus in closed-source/proprietary workflows,
+   unlock high-concurrency load testing (> 15 VUs / > 50 RPS), Executive
+   HTML/PDF Audit Reports, CI JUnit XML gates, or deploy without AGPL-3.0
+   copyleft obligations may obtain a commercial license.
+
+   See COMMERCIAL-LICENSE.md for details on plans, offline Ed25519 keys,
+   and the 14-day Pro Trial.

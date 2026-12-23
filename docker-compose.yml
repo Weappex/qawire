@@ -1,0 +1,34 @@
+services:
+  argus:
+    build: .
+    container_name: argus-platform
+    ports:
+      - "4700:4700"   # Argus Fastify API Server
+      - "3005:3005"   # Argus Next.js Web UI
+    volumes:
+      - argus-data:/app/data
+    environment:
+      - NODE_ENV=production
+      - PORT=4700
+      - HOST=0.0.0.0
+      - DATABASE_PATH=/app/data/argus.db
+      - NEXT_PUBLIC_API_URL=http://localhost:4700
+      - ARGUS_API_KEY=${ARGUS_API_KEY:?Set ARGUS_API_KEY in .env before starting}
+      - ARGUS_SECRET_KEY=${ARGUS_SECRET_KEY:?Set ARGUS_SECRET_KEY in .env before starting}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3005,http://127.0.0.1:3005}
+      - ARGUS_BLOCK_PRIVATE_NETWORKS=${ARGUS_BLOCK_PRIVATE_NETWORKS:-false}
+      - ARGUS_WORKSPACE_ROOTS=${ARGUS_WORKSPACE_ROOTS:-}
+      - ENABLE_SAMPLE_STORE=${ENABLE_SAMPLE_STORE:-true}
+      - ARGUS_LICENSE_KEY=${ARGUS_LICENSE_KEY:-}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    restart: unless-stopped
+
+volumes:
+  argus-data:
+

@@ -1,0 +1,83 @@
+# Argus Autonomous API, Protocol & Load Quality Gate (Azure DevOps)
+# Copy to azure-pipelines.yml in your repository root and configure secret variables:
+#   - ARGUS_AUTH_TOKEN (required if your API uses Bearer auth)
+#   - ARGUS_TENANT_ID (optional multi-tenant header value)
+#   - ARGUS_LICENSE_KEY (optional offline Ed25519 key for JUnit XML & >15 VUs load gates)
+
+trigger:
+  branches:
+    include:
+      - main
+      - master
+
+pr:
+  branches:
+    include:
+      - main
+      - master
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  ARGUS_BASE_URL: 'http://127.0.0.1:5000'
+  ARGUS_MIN_HEALTH_SCORE: '80'
+
+steps:
+  - task: NodeTool@0
+    displayName: 'Install Node.js 22'
+    inputs:
+      versionSpec: '22.x'
+
+  - script: |
+      corepack enable
+      corepack prepare pnpm@12.14.0 --activate
+      pnpm install --frozen-lockfile
+      pnpm build
+    displayName: 'Install & Build Argus'
+
+  - script: |
+      # Replace with your API startup command (e.g. docker compose up -d api && wait for /health)
+      echo "Start your target API service before running Argus checks"
+    displayName: 'Start Target API Server'
+
+  - script: |
+      pnpm argus test \
+        --config .argus/config.json \
+        --base-url "$(ARGUS_BASE_URL)" \
+        --auth-token "{{env:ARGUS_AUTH_TOKEN}}" \
+        --auto-refine \
+        --fail-under "$(ARGUS_MIN_HEALTH_SCORE)" \
+        --report junit \
+        --save-report argus-junit.xml
+    displayName: 'Run Argus Functional & Security Suite'
+    env:
+      ARGUS_AUTH_TOKEN: $(ARGUS_AUTH_TOKEN)
+      ARGUS_TENANT_ID: $(ARGUS_TENANT_ID)
+      ARGUS_LICENSE_KEY: $(ARGUS_LICENSE_KEY)
+
+  - script: |
+      pnpm argus load "$(ARGUS_BASE_URL)/api/health" \
+        --vus 15 \
+        --duration 15 \
+        --p95-max 500 \
+        --max-error-rate 1 \
+        --json > argus-load-summary.json
+    displayName: 'Run Argus Latency & Load SLA Gate'
+    condition: succeededOrFailed()
+
+  - task: PublishTestResults@2
+    displayName: 'Publish Argus JUnit Test Results'
+    condition: always()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: 'argus-junit.xml'
+      testRunTitle: 'Argus API QA Gate'
+      failTaskOnFailedTests: true
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Upload Argus Audit Artifacts'
+    condition: always()
+    inputs:
+      PathtoPublish: 'argus-load-summary.json'
+      ArtifactName: 'argus-qa-artifacts'

@@ -19,7 +19,17 @@ RUN pnpm build
 # Stage 2: Production Runner
 FROM node:22-alpine AS runner
 WORKDIR /app
-ENV NODE_ENV=production
+
+LABEL org.opencontainers.image.source="https://github.com/Weappex/argus" \
+      org.opencontainers.image.description="Local-first REST, gRPC, WebSocket/SignalR & Load Testing platform with 37 Zero-LLM MCP tools" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=4700 \
+    DATABASE_PATH=/app/data/argus.db \
+    ARGUS_ALLOW_UNAUTHENTICATED=true \
+    ENABLE_SAMPLE_STORE=true
 RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
 
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
@@ -40,6 +50,7 @@ COPY --from=builder /app/configs configs
 
 RUN pnpm install --prod --frozen-lockfile && mkdir -p data
 
+VOLUME ["/app/data"]
 EXPOSE 4700 3005
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

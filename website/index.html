@@ -332,7 +332,7 @@
         <div id="quickstart" class="code-card">
           <div class="code-head">
             <div class="tab-row">
-              <button class="tab-btn active" type="button" data-snip="docker">Docker Compose</button>
+              <button class="tab-btn active" type="button" data-snip="docker">Docker (Instant)</button>
               <button class="tab-btn" type="button" data-snip="local">Local (pnpm)</button>
               <button class="tab-btn" type="button" data-snip="mcp">MCP Config (37 tools)</button>
             </div>
@@ -619,8 +619,10 @@
 
   <script>
     const SNIPPETS = {
-      docker: `cp .env.example .env
-docker compose up --build -d
+      docker: `docker run -d --name argus \\
+  -p 3005:3005 -p 4700:4700 \\
+  -v argus-data:/app/data \\
+  ghcr.io/weappex/argus:latest
 # Open http://localhost:3005 -> click "Launch Live Demo"`,
       local: `git clone https://github.com/Weappex/argus argus
 cd argus && pnpm install && pnpm build

@@ -57,7 +57,33 @@ Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool,
 
 ## 30-Second Quick Start
 
-### Option A: Local Stack (Node 22+ & pnpm)
+### Option A: Instant Docker Run (No Clone, No Build)
+
+```bash
+docker run -d --name argus \
+  -p 3005:3005 -p 4700:4700 \
+  -v argus-data:/app/data \
+  ghcr.io/weappex/argus:latest
+```
+
+Open **`http://localhost:3005`** (API runs on **`http://localhost:4700`**) and click **`Launch Live Demo`** on the dashboard to seed and scan the built-in interactive e-commerce sandbox in one click.
+
+*(Download compose files & CI templates from [GitHub Releases](https://github.com/Weappex/argus/releases). For production/team servers, pass `-e ARGUS_ALLOW_UNAUTHENTICATED=false -e ARGUS_API_KEY=<strong-key> -e ARGUS_SECRET_KEY=<strong-secret>`.)*
+
+### Option B: Docker Compose (From Source)
+
+```bash
+git clone https://github.com/Weappex/argus.git argus
+cd argus
+cp .env.example .env
+docker compose up --build -d
+```
+
+- **Web UI:** `http://localhost:3005`
+- **API Server:** `http://localhost:4700`
+- **Health Check:** `http://localhost:4700/api/health`
+
+### Option C: Local Stack (Node 22+ & pnpm)
 
 ```bash
 git clone https://github.com/Weappex/argus.git argus
@@ -68,21 +94,7 @@ pnpm build
 pnpm argus serve
 ```
 
-Open **`http://localhost:3005`** (API runs on **`http://localhost:4700`**) and click **`Launch Live Demo`** on the dashboard to seed and scan the built-in interactive e-commerce sandbox in one click.
-
 *(For hot-reload development, run `pnpm dev` instead of `pnpm argus serve`.)*
-
-### Option B: Docker Compose (On-Premise / Self-Hosted)
-
-```bash
-cp .env.example .env
-# Set ARGUS_API_KEY and ARGUS_SECRET_KEY in .env (and optional ARGUS_LICENSE_KEY)
-docker compose up --build -d
-```
-
-- **Web UI:** `http://localhost:3005`
-- **API Server:** `http://localhost:4700`
-- **Health Check:** `http://localhost:4700/api/health`
 
 ---
 

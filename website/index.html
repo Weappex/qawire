@@ -243,6 +243,36 @@
     summary { font-weight: 700; font-size: 14.5px; cursor: pointer; list-style: none; }
     details p { margin: 10px 0 0; font-size: 13.5px; color: var(--muted); }
 
+    /* Screenshots Gallery & Lightbox */
+    .shot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .shot-card {
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);
+      cursor: zoom-in; transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .shot-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .shot-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+    .shot-cap { padding: 12px 16px; font-size: 13px; font-weight: 600; color: var(--ink-2); display: flex; justify-content: space-between; align-items: center; }
+    .shot-cap span { font-size: 11px; color: var(--accent); }
+    .lightbox {
+      position: fixed; inset: 0; z-index: 90; background: rgba(2, 6, 23, 0.9);
+      backdrop-filter: blur(8px); display: none; place-items: center; padding: 24px; cursor: zoom-out;
+    }
+    .lightbox.open { display: grid; }
+    .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 24px 64px rgba(0,0,0,0.8); }
+
+    /* Direct Licensing / Audit CTA Strip */
+    .contact-box {
+      margin-top: 24px; padding: 24px 28px; border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent-soft), var(--bg-elev));
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px;
+      box-shadow: var(--shadow);
+    }
+    .contact-box h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.02em; }
+    .contact-box p { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 620px; }
+    .contact-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
     footer {
       border-top: 1px solid var(--border); padding: 36px 0 48px;
       font-size: 13px; color: var(--muted);
@@ -251,6 +281,7 @@
 
     @media (max-width: 960px) {
       .price-grid { grid-template-columns: repeat(2, 1fr); }
+      .shot-grid { grid-template-columns: 1fr; }
       .explorer { grid-template-columns: 1fr; }
       .stats { grid-template-columns: repeat(2, 1fr); }
       .nav-links { display: none; }
@@ -269,6 +300,7 @@
           <span>Argus</span>
         </a>
         <div class="nav-links">
+          <a href="#screenshots">Screenshots</a>
           <a href="#features">Capabilities</a>
           <a href="#compare">Comparison</a>
           <a href="#pricing">Pricing</a>
@@ -314,6 +346,33 @@
           <div class="stat"><div class="num mono">4</div><div class="lbl">Protocols (REST · gRPC · WS · SignalR)</div></div>
           <div class="stat"><div class="num mono">100%</div><div class="lbl">Local-First SQLite Storage</div></div>
           <div class="stat"><div class="num mono">Ed25519</div><div class="lbl">Offline License Keys (No Phone-Home)</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="container">
+        <div class="sec-head">
+          <h2>See Argus in Action</h2>
+          <p>Real 1440×900 captures running against the built-in Live Demo Store — click any screenshot to zoom.</p>
+        </div>
+        <div class="shot-grid">
+          <figure class="shot-card" data-zoom="./assets/dashboard-dark.png">
+            <img src="./assets/dashboard-dark.png" alt="Argus Dark Nebula Dashboard" loading="lazy" />
+            <figcaption class="shot-cap">Dark Nebula Dashboard <span class="mono">ZOOM ↗</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-zoom="./assets/dashboard-light.png">
+            <img src="./assets/dashboard-light.png" alt="Argus Porcelain Precision Light Theme" loading="lazy" />
+            <figcaption class="shot-cap">Porcelain Precision Light Theme <span class="mono">ZOOM ↗</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-zoom="./assets/protocols-studio.png">
+            <img src="./assets/protocols-studio.png" alt="Argus WebSocket and SignalR Hub Tree Studio" loading="lazy" />
+            <figcaption class="shot-cap">WebSocket &amp; SignalR Hub Tree Studio <span class="mono">ZOOM ↗</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-zoom="./assets/load-testing.png">
+            <img src="./assets/load-testing.png" alt="Argus Real-Time Load Testing Studio" loading="lazy" />
+            <figcaption class="shot-cap">Load Testing Studio (899 Peak RPS · PASS) <span class="mono">ZOOM ↗</span></figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -500,6 +559,20 @@
             <a class="btn btn-ghost" href="mailto:ahmedfadhl230@gmail.com?subject=Book%20Argus%20API%20Audit">Book Audit</a>
           </div>
         </div>
+
+        <div class="contact-box">
+          <div>
+            <h3>Direct Licensing &amp; Free 15-Minute Teaser Audit</h3>
+            <p>
+              Pro, Team On-Premise, and Audit orders are fulfilled directly with signed offline <span class="mono">Ed25519</span> keys delivered within minutes (zero phone-home).
+              Accepted rails: <strong>Bank Transfer, Regional Remittance, or USDT</strong>.
+            </p>
+          </div>
+          <div class="contact-actions">
+            <button id="copyEmailBtn" class="btn btn-primary" type="button">Copy Email: ahmedfadhl230@gmail.com</button>
+            <a class="btn btn-ghost" href="https://github.com/Weappex/argus/issues" target="_blank" rel="noreferrer">Open GitHub Issue</a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -540,10 +613,13 @@
     </div>
   </footer>
 
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <img id="lightboxImg" src="" alt="Expanded Argus screenshot" />
+  </div>
+
   <script>
     const SNIPPETS = {
       docker: `cp .env.example .env
-# Set ARGUS_API_KEY and ARGUS_SECRET_KEY inside .env
 docker compose up --build -d
 # Open http://localhost:3005 -> click "Launch Live Demo"`,
       local: `git clone https://github.com/Weappex/argus argus
@@ -683,6 +759,32 @@ argus_run_load_test · argus_get_load_run · argus_generate_frontend_guide`
       root.classList.add(next);
       try { localStorage.setItem('argus-site-theme', next); } catch (e) {}
       syncThemeIcon();
+    });
+
+    const copyEmailBtn = document.getElementById('copyEmailBtn');
+    if (copyEmailBtn) {
+      copyEmailBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText('ahmedfadhl230@gmail.com');
+          copyEmailBtn.textContent = '✓ Copied: ahmedfadhl230@gmail.com';
+          setTimeout(() => (copyEmailBtn.textContent = 'Copy Email: ahmedfadhl230@gmail.com'), 2000);
+        } catch {
+          copyEmailBtn.textContent = 'ahmedfadhl230@gmail.com';
+        }
+      });
+    }
+
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    document.querySelectorAll('[data-zoom]').forEach((card) => {
+      card.addEventListener('click', () => {
+        lightboxImg.src = card.dataset.zoom;
+        lightbox.classList.add('open');
+      });
+    });
+    lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lightbox.classList.remove('open');
     });
   </script>
 </body>

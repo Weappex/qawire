@@ -110,7 +110,7 @@ program
   .command('serve')
   .description('Start the local Argus Fastify backend engine and Next.js Web UI')
   .option('-p, --port <port>', 'Backend server port', '4700')
-  .option('--web-port <port>', 'Next.js Web UI port', '3000')
+  .option('--web-port <port>', 'Next.js Web UI port', '3005')
   .option('--no-web', 'Run only the Fastify API backend without Next.js')
   .option('-h, --host <host>', 'Host interface to bind', '0.0.0.0')
   .action(serveCommand);

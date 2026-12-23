@@ -21,6 +21,7 @@ import {
   formatStatus,
 } from '../utils/formatter.js';
 import { ReportWriter } from '../utils/report-writer.js';
+import { assertCliJunitGate } from '../utils/license.js';
 
 export interface TestOptions {
   domain?: string;
@@ -361,6 +362,9 @@ export async function testCommand(targetSource: string | undefined, options: Tes
 
   // 6. Report Export (Categorized via @argus/core ReportWriter)
   if (options.saveReport || options.report) {
+    if (options.report === 'junit') {
+      assertCliJunitGate();
+    }
     const reportData = {
       title: blueprint.metadata?.title || 'Argus Test Run',
       baseUrl: cleanBaseUrl || blueprint.metadata?.baseUrl || rawSource,

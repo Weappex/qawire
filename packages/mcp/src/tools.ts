@@ -40,7 +40,7 @@ export const ARGUS_TOOLS = [
         variables: {
           type: 'object',
           description:
-            'Optional initial state variables for path/body interpolation (e.g. { "__tenant__": "saned-dev-tenant-1" })',
+            'Optional initial state variables for path/body interpolation (e.g. { "__tenant__": "acme-tenant-1" })',
         },
         personas: {
           type: 'array',
@@ -112,7 +112,7 @@ export const ARGUS_TOOLS = [
         },
         variables: {
           type: 'object',
-          description: 'Variables to merge into project config.variables (e.g. { "__tenant__": "saned-dev-tenant-1" })',
+          description: 'Variables to merge into project config.variables (e.g. { "__tenant__": "acme-tenant-1" })',
         },
         personas: {
           type: 'array',
@@ -219,7 +219,7 @@ export const ARGUS_TOOLS = [
         variables: {
           type: 'object',
           description:
-            'Optional runtime state variables (e.g. { "__tenant__": "saned-dev-tenant-1" }) merged into the state machine',
+            'Optional runtime state variables (e.g. { "__tenant__": "acme-tenant-1" }) merged into the state machine',
         },
         defaultHeaders: {
           type: 'object',

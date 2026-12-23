@@ -379,16 +379,21 @@ export function ReportsTab({ projectId, baseUrl = '', runs, reports, onOpenCompa
   const [clientName, setClientName] = useState('');
   const [auditorName, setAuditorName] = useState('');
   const [canExportExecutive, setCanExportExecutive] = useState<boolean | null>(null);
+  const [canExportJunit, setCanExportJunit] = useState<boolean>(false);
 
   useEffect(() => {
     let mounted = true;
     api
       .getLicense()
       .then((lic) => {
-        if (mounted) setCanExportExecutive(Boolean(lic?.features?.executive_audit_report));
+        if (!mounted) return;
+        setCanExportExecutive(Boolean(lic?.features?.executive_audit_report));
+        setCanExportJunit(Boolean(lic?.features?.ci_junit_gate));
       })
       .catch(() => {
-        if (mounted) setCanExportExecutive(false);
+        if (!mounted) return;
+        setCanExportExecutive(false);
+        setCanExportJunit(false);
       });
     return () => {
       mounted = false;
@@ -605,13 +610,23 @@ export function ReportsTab({ projectId, baseUrl = '', runs, reports, onOpenCompa
                     >
                       <Download className="h-3.5 w-3.5" /> Markdown
                     </a>
-                    <a
-                      href={`${exportBase}?format=junit`}
-                      download={`argus-junit-${r.id}.xml`}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-slate-700 text-slate-300 border border-border text-xs font-semibold transition-colors"
-                    >
-                      <Download className="h-3.5 w-3.5" /> JUnit XML
-                    </a>
+                    {canExportJunit ? (
+                      <a
+                        href={`${exportBase}?format=junit`}
+                        download={`argus-junit-${r.id}.xml`}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-slate-700 text-slate-300 border border-border text-xs font-semibold transition-colors"
+                      >
+                        <Download className="h-3.5 w-3.5" /> JUnit XML
+                      </a>
+                    ) : (
+                      <Link
+                        href="/settings#license"
+                        title="JUnit XML CI Gate requires Pro / 14-day Trial"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-slate-700 text-slate-400 border border-border text-xs font-semibold transition-colors"
+                      >
+                        <Lock className="h-3.5 w-3.5 text-amber-400" /> JUnit XML (PRO)
+                      </Link>
+                    )}
                     <a
                       href={`${exportBase}?format=json`}
                       download={`argus-data-${r.id}.json`}

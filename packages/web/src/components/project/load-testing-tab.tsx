@@ -106,8 +106,31 @@ export function LoadTestingTab({
   const [profileName, setProfileName] = useState('API Load Profile');
   const [mode, setMode] = useState<'staged_vus' | 'constant_rps'>('staged_vus');
   const [stages, setStages] = useState<StageDraft[]>(PRESETS.smoke.stages);
-  const [maxVus, setMaxVus] = useState(20);
+  const [maxVus, setMaxVus] = useState(10);
   const [thinkTimeMs, setThinkTimeMs] = useState(0);
+  const [licenseLimits, setLicenseLimits] = useState<{ maxVus: number; maxRps: number; isPro: boolean }>({
+    maxVus: 15,
+    maxRps: 50,
+    isPro: false,
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .getLicense()
+      .then((lic) => {
+        if (!mounted || !lic) return;
+        setLicenseLimits({
+          maxVus: Number(lic.limits?.maxVus ?? 15),
+          maxRps: Number(lic.limits?.maxRps ?? 50),
+          isPro: Boolean(lic.features?.load_high_concurrency),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const peakStageTarget = Math.max(1, ...stages.map((s) => Number(s.target) || 0));
   const [targets, setTargets] = useState<HttpTargetDraft[]>(() => {
     const cleanGet = endpoints.find(
@@ -395,19 +418,24 @@ export function LoadTestingTab({
                 Load Profile Composer
               </h3>
               <div className="flex flex-wrap gap-1">
-                {Object.entries(PRESETS).map(([k, p]) => (
-                  <button
-                    key={k}
-                    onClick={() => {
-                      setMode(p.mode);
-                      setStages(p.stages.map((s) => ({ ...s })));
-                      setMaxVus(p.maxVus);
-                    }}
-                    className="px-2 py-0.5 rounded bg-slate-800/80 hover:bg-sky-500/20 text-[10px] font-mono text-slate-300 hover:text-sky-300 border border-white/10"
-                  >
-                    {k.toUpperCase()}
-                  </button>
-                ))}
+                {Object.entries(PRESETS).map(([k, p]) => {
+                  const needsPro = !licenseLimits.isPro && p.maxVus > licenseLimits.maxVus;
+                  return (
+                    <button
+                      key={k}
+                      onClick={() => {
+                        setMode(p.mode);
+                        setStages(p.stages.map((s) => ({ ...s })));
+                        setMaxVus(p.maxVus);
+                      }}
+                      title={needsPro ? `Requires Pro / 14-day Trial (>${licenseLimits.maxVus} VUs)` : p.label}
+                      className="px-2 py-0.5 rounded bg-slate-800/80 hover:bg-sky-500/20 text-[10px] font-mono text-slate-300 hover:text-sky-300 border border-white/10 inline-flex items-center gap-1"
+                    >
+                      <span>{k.toUpperCase()}</span>
+                      {needsPro && <span className="text-[8px] text-amber-400 font-bold">PRO</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -507,6 +535,14 @@ export function LoadTestingTab({
                 {mode === 'staged_vus' && maxVus < peakStageTarget && (
                   <p className="mt-1 text-[10px] text-amber-300">
                     Auto-raises to {Math.min(500, peakStageTarget)} VUs to match your highest stage.
+                  </p>
+                )}
+                {!licenseLimits.isPro && (
+                  <p className="mt-1 text-[10px] text-slate-400">
+                    Community limit: <span className="font-mono text-slate-300">{licenseLimits.maxVus} VUs / {licenseLimits.maxRps} RPS</span> ·{' '}
+                    <a href="/settings#license" className="text-sky-400 hover:underline">
+                      Unlock 500 VUs
+                    </a>
                   </p>
                 )}
               </div>

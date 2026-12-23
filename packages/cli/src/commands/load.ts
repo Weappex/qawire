@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import { LoadRunner } from '@argus/core';
+import { assertCliLoadLimits } from '../utils/license.js';
 
 function parseHeaders(items: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};
@@ -40,6 +41,9 @@ export async function loadCommand(
   const rampUpSec = Math.max(0, Number(opts.rampUp || 0));
   const useRpsMode = Boolean(opts.rps);
   const targetVal = useRpsMode ? Number(opts.rps) : Number(opts.vus || 10);
+
+  // Enforce Open-Core offline license limits before launching LoadRunner
+  assertCliLoadLimits(useRpsMode ? 0 : targetVal, useRpsMode ? targetVal : 0);
 
   const stages =
     rampUpSec > 0

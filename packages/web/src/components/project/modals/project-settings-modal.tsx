@@ -893,7 +893,7 @@ export function ProjectSettingsModal({
                   type="text"
                   value={tenant}
                   onChange={(e) => setTenant(e.target.value)}
-                  placeholder="e.g. default or saned-dev-tenant-2"
+                  placeholder="e.g. default or acme-tenant-2"
                   className="input-field font-mono"
                 />
                 <p className="text-[10px] text-slate-500 mt-1">

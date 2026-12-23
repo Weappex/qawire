@@ -30,7 +30,7 @@ export async function serveCommand(options: ServeOptions): Promise<void> {
   const port = options.port || '4700';
   const host = options.host || '0.0.0.0';
   const startWeb = options.web !== false;
-  const webPort = options.webPort || '3000';
+  const webPort = options.webPort || '3005';
   const rootDir = resolveWorkspaceRoot();
   const serverEntry = path.join(rootDir, 'packages/server/dist/index.js');
 

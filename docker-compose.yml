@@ -13,8 +13,10 @@ services:
       - HOST=0.0.0.0
       - DATABASE_PATH=/app/data/argus.db
       - NEXT_PUBLIC_API_URL=http://localhost:4700
-      - ARGUS_API_KEY=${ARGUS_API_KEY:?Set ARGUS_API_KEY in .env before starting}
-      - ARGUS_SECRET_KEY=${ARGUS_SECRET_KEY:?Set ARGUS_SECRET_KEY in .env before starting}
+      # For shared/team production servers, set ARGUS_ALLOW_UNAUTHENTICATED=false and strong random secrets in .env
+      - ARGUS_ALLOW_UNAUTHENTICATED=${ARGUS_ALLOW_UNAUTHENTICATED:-true}
+      - ARGUS_API_KEY=${ARGUS_API_KEY:-}
+      - ARGUS_SECRET_KEY=${ARGUS_SECRET_KEY:-argus-local-dev-secret-change-in-prod}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3005,http://127.0.0.1:3005}
       - ARGUS_BLOCK_PRIVATE_NETWORKS=${ARGUS_BLOCK_PRIVATE_NETWORKS:-false}
       - ARGUS_WORKSPACE_ROOTS=${ARGUS_WORKSPACE_ROOTS:-}

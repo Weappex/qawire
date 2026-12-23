@@ -864,7 +864,7 @@ public class OrdersController {
 
     sm.extractFromResponse(null, undefined, {
       method: 'POST',
-      path: '/api/saned-dev-tenant-1/CreateDiscretePO',
+      path: '/api/acme-tenant-1/CreateDiscretePO',
       requestBody: resolvedCreateBody,
     });
     expect(sm.getVariable('ENTITY_DISCRETEPO_ID')).toBe(resolvedCreateBody.id);

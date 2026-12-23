@@ -11,6 +11,18 @@
 
 ---
 
+## Screenshots
+
+| Dark Nebula Dashboard | Porcelain Precision Light Theme |
+| :---: | :---: |
+| ![Argus Dark Dashboard](./docs/assets/dashboard-dark.png) | ![Argus Light Dashboard](./docs/assets/dashboard-light.png) |
+
+| WebSocket & SignalR Hub Tree Studio | Real-Time Load Testing & SLA Gates |
+| :---: | :---: |
+| ![Argus Protocols Studio](./docs/assets/protocols-studio.png) | ![Argus Load Testing Studio](./docs/assets/load-testing.png) |
+
+---
+
 ## Why Argus?
 
 Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool, custom scripts for SignalR/WebSockets, and a CLI load generator — and none of them expose a clean MCP surface for coding agents or generate a frontend integration guide from live responses.

@@ -45,7 +45,7 @@ jobs:
           tags: |
             type=ref,event=tag
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch || startsWith(github.ref, 'refs/tags/v')}}
+            type=raw,value=latest
 
       - name: Build and push image to GHCR
         uses: docker/build-push-action@v6
@@ -67,7 +67,7 @@ jobs:
           tags: |
             type=ref,event=tag
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch || startsWith(github.ref, 'refs/tags/v')}}
+            type=raw,value=latest
 
       - name: Build and push image to Docker Hub (optional)
         if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''

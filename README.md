@@ -59,25 +59,29 @@ Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool,
 
 ### Option A: Instant Docker Run (No Clone, No Build)
 
+Native multi-arch image (`linux/amd64` + `linux/arm64` for Apple Silicon Macs):
+
 ```bash
 docker run -d --name argus \
   -p 3005:3005 -p 4700:4700 \
   -v argus-data:/app/data \
+  --add-host=host.docker.internal:host-gateway \
   ghcr.io/weappex/argus:latest
 ```
 
 Open **`http://localhost:3005`** (API runs on **`http://localhost:4700`**) and click **`Launch Live Demo`** on the dashboard to seed and scan the built-in interactive e-commerce sandbox in one click.
 
-*(Download compose files & CI templates from [GitHub Releases](https://github.com/Weappex/argus/releases). For production/team servers, pass `-e ARGUS_ALLOW_UNAUTHENTICATED=false -e ARGUS_API_KEY=<strong-key> -e ARGUS_SECRET_KEY=<strong-secret>`.)*
+*(To test an API running on your host machine from inside Docker, target `http://host.docker.internal:<port>` instead of `localhost`. Download compose files & CI templates from [GitHub Releases](https://github.com/Weappex/argus/releases). For production/team servers, pass `-e ARGUS_ALLOW_UNAUTHENTICATED=false -e ARGUS_API_KEY=<strong-key> -e ARGUS_SECRET_KEY=<strong-secret>`.)*
 
-### Option B: Docker Compose (From Source)
+### Option B: Docker Compose (Standalone, No Build Required)
+
+Download `docker-compose.yml` from [GitHub Releases](https://github.com/Weappex/argus/releases) (or use the one in this repo) and run:
 
 ```bash
-git clone https://github.com/Weappex/argus.git argus
-cd argus
-cp .env.example .env
-docker compose up --build -d
+docker compose up -d
 ```
+
+This pulls `ghcr.io/weappex/argus:latest` directly with `extra_hosts` preconfigured for `host.docker.internal`. *(To build from source instead, uncomment `build: .` in `docker-compose.yml` and run `docker compose up --build -d`.)*
 
 - **Web UI:** `http://localhost:3005`
 - **API Server:** `http://localhost:4700`
@@ -141,7 +145,26 @@ Ready-to-copy CI/CD pipelines:
 
 ## MCP Server (37 Zero-LLM Tools)
 
-Build `@argus/mcp` via `pnpm build`, then register it in your AI client (`mcp_config.json`, `.mcp.json`, Claude Desktop, Cursor, or Antigravity):
+Register Argus MCP in your AI client (`mcp_config.json`, `.mcp.json`, Claude Desktop, Cursor, or Antigravity):
+
+### Option 1: Docker (No Clone Required)
+
+If the `argus` container is already running (via Option A or Option B above), no `ARGUS_API_KEY` or extra env vars are needed for local use:
+
+```json
+{
+  "mcpServers": {
+    "argus": {
+      "command": "docker",
+      "args": ["exec", "-i", "argus", "node", "packages/mcp/dist/index.js"]
+    }
+  }
+}
+```
+
+### Option 2: Local Node Build
+
+Build `@argus/mcp` via `pnpm build`, then point your AI client to `packages/mcp/dist/index.js`:
 
 ```json
 {
@@ -150,12 +173,14 @@ Build `@argus/mcp` via `pnpm build`, then register it in your AI client (`mcp_co
       "command": "node",
       "args": ["/path/to/argus/packages/mcp/dist/index.js"],
       "env": {
-        "ARGUS_API_URL": "http://127.0.0.1:4700"
+        "ARGUS_SERVER_URL": "http://127.0.0.1:4700"
       }
     }
   }
 }
 ```
+
+*(If connecting to a remote/team Argus server protected with `ARGUS_API_KEY`, set `ARGUS_SERVER_URL` to that server's URL and pass `ARGUS_API_KEY` in `env`.)*
 
 All **37 MCP tools** grouped by workflow:
 - **Projects (4):** `argus_create_project`, `argus_list_projects`, `argus_get_project`, `argus_update_project`

@@ -1,10 +1,13 @@
 services:
   argus:
-    build: .
-    container_name: argus-platform
+    image: ghcr.io/weappex/argus:latest
+    # To build from source instead, uncomment: build: .
+    container_name: argus
     ports:
       - "4700:4700"   # Argus Fastify API Server
       - "3005:3005"   # Argus Next.js Web UI
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - argus-data:/app/data
     environment:

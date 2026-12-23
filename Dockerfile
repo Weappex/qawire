@@ -1,5 +1,5 @@
 # Stage 1: Build all workspace packages
-FROM node:22-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
 

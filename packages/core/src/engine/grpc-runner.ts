@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js';
-import type { GrpcCallType, GrpcRunResult, GrpcTestSpec } from '@argus/shared';
+import type { GrpcCallType, GrpcRunResult, GrpcTestSpec } from '@qawire/shared';
 import {
   ProtoParser,
   createGrpcCredentials,

@@ -4,7 +4,7 @@ import {
   BlueprintField, 
   HttpMethod, 
   createId 
-} from '@argus/shared';
+} from '@qawire/shared';
 
 export interface ParsePostmanOptions {
   projectId: string;
@@ -14,7 +14,7 @@ export interface ParsePostmanOptions {
 
 export class PostmanParser {
   /**
-   * Parse a Postman Collection v2.0 or v2.1 into an Argus ApiBlueprint.
+   * Parse a Postman Collection v2.0 or v2.1 into an Qawire ApiBlueprint.
    */
   async parse(options: ParsePostmanOptions): Promise<ApiBlueprint> {
     const raw = typeof options.collectionContent === 'string'

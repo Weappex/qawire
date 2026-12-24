@@ -22,9 +22,9 @@ export async function pruneStaleExecutionData(
   options: RetentionOptions = {}
 ): Promise<RetentionResult> {
   const maxAgeDays =
-    options.maxAgeDays ?? parsePositiveInt(process.env.ARGUS_RETENTION_DAYS, 30);
+    options.maxAgeDays ?? parsePositiveInt(process.env.QAWIRE_RETENTION_DAYS, 30);
   const maxRunsPerProject =
-    options.maxRunsPerProject ?? parsePositiveInt(process.env.ARGUS_MAX_RUNS_PER_PROJECT, 50);
+    options.maxRunsPerProject ?? parsePositiveInt(process.env.QAWIRE_MAX_RUNS_PER_PROJECT, 50);
 
   let deletedRuns = 0;
   let deletedLoadRuns = 0;

@@ -8,7 +8,7 @@ import {
 } from './licensing/index.js';
 import { ExecutiveAuditReportWriter } from './reporting/executive-audit-report.js';
 
-describe('@argus/core Licensing & Executive Audit Report', () => {
+describe('@qawire/core Licensing & Executive Audit Report', () => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519', {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
@@ -104,7 +104,7 @@ describe('@argus/core Licensing & Executive Audit Report', () => {
       },
       options: {
         clientName: 'Acme Corp <b>Holdings</b>',
-        auditorName: 'Argus Audit',
+        auditorName: 'Qawire Audit',
         accentColor: '#0284c7',
       },
       rest: {

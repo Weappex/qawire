@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Argus — Local-First REST, gRPC, SignalR & Load Testing Platform</title>
+  <title>Qawire — Local-First REST, gRPC, SignalR & Load Testing Platform</title>
   <meta name="description" content="One local-first workbench for REST, OpenAPI, gRPC (v1/v1alpha), WebSocket/SignalR, high-concurrency load testing, frontend integration guides, and 37 Zero-LLM MCP tools." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('argus-site-theme');
+        var saved = localStorage.getItem('qawire-site-theme');
         if (saved === 'light' || saved === 'dark') {
           document.documentElement.classList.remove('light', 'dark');
           document.documentElement.classList.add(saved);
@@ -215,7 +215,7 @@
     .yes { color: var(--ok); font-weight: 700; }
     .part { color: var(--warn); font-weight: 600; }
     .no { color: var(--muted); }
-    .col-argus { background: var(--accent-soft); }
+    .col-qawire { background: var(--accent-soft); }
 
     /* Pricing */
     .price-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -296,7 +296,7 @@
       <nav>
         <a href="#top" class="brand">
           <span class="brand-mark">A</span>
-          <span>Argus</span>
+          <span>Qawire</span>
         </a>
         <div class="nav-links">
           <a href="#screenshots">Screenshots</a>
@@ -307,7 +307,7 @@
         </div>
         <div class="nav-actions">
           <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle theme" title="Toggle Light / Dark theme">☀</button>
-          <a class="btn btn-ghost" href="https://github.com/Weappex/argus" target="_blank" rel="noreferrer">GitHub</a>
+          <a class="btn btn-ghost" href="https://github.com/Weappex/qawire" target="_blank" rel="noreferrer">GitHub</a>
           <a class="btn btn-primary" href="#quickstart">Try Local</a>
         </div>
       </nav>
@@ -325,15 +325,16 @@
         <div class="hero-cta">
           <a class="btn btn-primary" href="#quickstart">Launch in 30 Seconds</a>
           <a class="btn btn-ghost" href="#pricing">View Open-Core Plans</a>
-          <a class="btn btn-ghost" href="mailto:ahmedfadhl230@gmail.com?subject=Argus%20API%20%26%20Load%20Audit">Book an API Audit</a>
+          <a class="btn btn-ghost" href="mailto:ahmedfadhl230@gmail.com?subject=Qawire%20API%20%26%20Load%20Audit">Book an API Audit</a>
         </div>
 
         <div id="quickstart" class="code-card">
           <div class="code-head">
             <div class="tab-row">
-              <button class="tab-btn active" type="button" data-snip="docker">Docker (Instant)</button>
+              <button class="tab-btn active" type="button" data-snip="docker">Docker (macOS/Linux)</button>
+              <button class="tab-btn" type="button" data-snip="windows">Windows (PowerShell)</button>
               <button class="tab-btn" type="button" data-snip="local">Local (pnpm)</button>
-              <button class="tab-btn" type="button" data-snip="mcp">MCP Config (37 tools)</button>
+              <button class="tab-btn" type="button" data-snip="mcp">MCP (No Clone)</button>
             </div>
             <button id="copyBtn" class="copy-btn" type="button">Copy</button>
           </div>
@@ -352,24 +353,24 @@
     <section id="screenshots">
       <div class="container">
         <div class="sec-head">
-          <h2>See Argus in Action</h2>
+          <h2>See Qawire in Action</h2>
           <p>Real 1440×900 captures running against the built-in Live Demo Store — click any screenshot to zoom.</p>
         </div>
         <div class="shot-grid">
           <figure class="shot-card" data-zoom="./assets/dashboard-dark.png">
-            <img src="./assets/dashboard-dark.png" alt="Argus Dark Nebula Dashboard" loading="lazy" />
+            <img src="./assets/dashboard-dark.png" alt="Qawire Dark Carbon Dashboard" loading="lazy" />
             <figcaption class="shot-cap">Dark Nebula Dashboard <span class="mono">ZOOM ↗</span></figcaption>
           </figure>
           <figure class="shot-card" data-zoom="./assets/dashboard-light.png">
-            <img src="./assets/dashboard-light.png" alt="Argus Porcelain Precision Light Theme" loading="lazy" />
+            <img src="./assets/dashboard-light.png" alt="Qawire Porcelain Precision Light Theme" loading="lazy" />
             <figcaption class="shot-cap">Porcelain Precision Light Theme <span class="mono">ZOOM ↗</span></figcaption>
           </figure>
           <figure class="shot-card" data-zoom="./assets/protocols-studio.png">
-            <img src="./assets/protocols-studio.png" alt="Argus WebSocket and SignalR Hub Tree Studio" loading="lazy" />
+            <img src="./assets/protocols-studio.png" alt="Qawire WebSocket and SignalR Hub Tree Studio" loading="lazy" />
             <figcaption class="shot-cap">WebSocket &amp; SignalR Hub Tree Studio <span class="mono">ZOOM ↗</span></figcaption>
           </figure>
           <figure class="shot-card" data-zoom="./assets/load-testing.png">
-            <img src="./assets/load-testing.png" alt="Argus Real-Time Load Testing Studio" loading="lazy" />
+            <img src="./assets/load-testing.png" alt="Qawire Real-Time Load Testing Studio" loading="lazy" />
             <figcaption class="shot-cap">Load Testing Studio (899 Peak RPS · PASS) <span class="mono">ZOOM ↗</span></figcaption>
           </figure>
         </div>
@@ -419,14 +420,14 @@
       <div class="container">
         <div class="sec-head">
           <h2>Honest Comparison</h2>
-          <p>We respect every tool below. Here is where Argus genuinely saves you from gluing four separate tools together.</p>
+          <p>We respect every tool below. Here is where Qawire genuinely saves you from gluing four separate tools together.</p>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Capability</th>
-                <th class="col-argus">Argus (Open-Core)</th>
+                <th class="col-qawire">Qawire (Open-Core)</th>
                 <th>Postman</th>
                 <th>Bruno</th>
                 <th>k6</th>
@@ -435,56 +436,56 @@
             <tbody>
               <tr>
                 <td>100% Local-First / Air-Gap Ready</td>
-                <td class="col-argus yes">Yes (SQLite)</td>
+                <td class="col-qawire yes">Yes (SQLite)</td>
                 <td class="part">Cloud-first</td>
                 <td class="yes">Yes (Git files)</td>
                 <td class="yes">CLI</td>
               </tr>
               <tr>
                 <td>REST + OpenAPI / Postman / GraphQL</td>
-                <td class="col-argus yes">Yes</td>
+                <td class="col-qawire yes">Yes</td>
                 <td class="yes">Yes</td>
                 <td class="yes">Yes</td>
                 <td class="part">Scripted</td>
               </tr>
               <tr>
                 <td>gRPC Reflection (v1 / v1alpha) + Tree</td>
-                <td class="col-argus yes">Yes</td>
+                <td class="col-qawire yes">Yes</td>
                 <td class="part">Partial</td>
                 <td class="part">Beta</td>
                 <td class="part">Extension</td>
               </tr>
               <tr>
                 <td>ASP.NET Core SignalR (0x1E) Framing</td>
-                <td class="col-argus yes">Native</td>
+                <td class="col-qawire yes">Native</td>
                 <td class="no">Manual</td>
                 <td class="no">No</td>
                 <td class="no">Scripted</td>
               </tr>
               <tr>
                 <td>Staged VUs / RPS Load Testing UI</td>
-                <td class="col-argus yes">Yes (Pro &gt; 15 VUs)</td>
+                <td class="col-qawire yes">Yes (Pro &gt; 15 VUs)</td>
                 <td class="part">Cloud add-on</td>
                 <td class="no">No</td>
                 <td class="yes">CLI Leader</td>
               </tr>
               <tr>
                 <td>Post-Test Frontend Guide &amp; Prototype</td>
-                <td class="col-argus yes">Yes</td>
+                <td class="col-qawire yes">Yes</td>
                 <td class="no">No</td>
                 <td class="no">No</td>
                 <td class="no">No</td>
               </tr>
               <tr>
                 <td>Zero-LLM MCP Server for AI Agents</td>
-                <td class="col-argus yes">37 Tools</td>
+                <td class="col-qawire yes">37 Tools</td>
                 <td class="part">Limited</td>
                 <td class="no">No</td>
                 <td class="no">No</td>
               </tr>
               <tr>
                 <td>Client-Branded Executive Audit Report</td>
-                <td class="col-argus yes">Pro / Trial</td>
+                <td class="col-qawire yes">Pro / Trial</td>
                 <td class="no">No</td>
                 <td class="no">No</td>
                 <td class="no">External</td>
@@ -527,7 +528,7 @@
               <li>CI/CD JUnit XML Gate Export</li>
               <li>Offline Ed25519 Key (No Phone-Home)</li>
             </ul>
-            <a class="btn btn-primary" href="mailto:ahmedfadhl230@gmail.com?subject=Argus%20Pro%20License">Request Pro Key</a>
+            <a class="btn btn-primary" href="mailto:ahmedfadhl230@gmail.com?subject=Qawire%20Pro%20License">Request Pro Key</a>
           </div>
 
           <div class="price-card">
@@ -541,7 +542,7 @@
               <li>1-Day Hands-On Team Onboarding</li>
               <li>Priority Updates &amp; Support</li>
             </ul>
-            <a class="btn btn-ghost" href="mailto:ahmedfadhl230@gmail.com?subject=Argus%20Team%20On-Premise">Contact Sales</a>
+            <a class="btn btn-ghost" href="mailto:ahmedfadhl230@gmail.com?subject=Qawire%20Team%20On-Premise">Contact Sales</a>
           </div>
 
           <div class="price-card">
@@ -569,7 +570,7 @@
           </div>
           <div class="contact-actions">
             <button id="copyEmailBtn" class="btn btn-primary" type="button">Copy Email: ahmedfadhl230@gmail.com</button>
-            <a class="btn btn-ghost" href="https://github.com/Weappex/argus/issues" target="_blank" rel="noreferrer">Open GitHub Issue</a>
+            <a class="btn btn-ghost" href="https://github.com/Weappex/qawire/issues" target="_blank" rel="noreferrer">Open GitHub Issue</a>
           </div>
         </div>
       </div>
@@ -582,20 +583,20 @@
         </div>
         <div class="faq">
           <details open>
-            <summary>Does Argus only work with .NET backends?</summary>
-            <p>No. Argus works with any HTTP, GraphQL, gRPC, or WebSocket backend (Go, Java/Spring, Node.js, Python, PHP/Laravel, Ruby, Rust, .NET). In addition to standard OpenAPI/Postman/Reflection discovery, Argus ships source-code analyzers for ASP.NET Core, NestJS, Express, FastAPI, and Django REST, plus first-class SignalR framing.</p>
+            <summary>Does Qawire only work with .NET backends?</summary>
+            <p>No. Qawire works with any HTTP, GraphQL, gRPC, or WebSocket backend (Go, Java/Spring, Node.js, Python, PHP/Laravel, Ruby, Rust, .NET). In addition to standard OpenAPI/Postman/Reflection discovery, Qawire ships source-code analyzers for ASP.NET Core, NestJS, Express, FastAPI, and Django REST, plus first-class SignalR framing.</p>
           </details>
           <details>
-            <summary>Does Argus send my API specs, tokens, or payloads to any cloud server?</summary>
+            <summary>Does Qawire send my API specs, tokens, or payloads to any cloud server?</summary>
             <p>Never. All projects, masked secrets, test results, and load histories stay inside your local SQLite database. License verification uses an embedded offline Ed25519 public key — zero phone-home requests, completely safe for air-gapped networks.</p>
           </details>
           <details>
             <summary>How does the 14-day Pro Trial work?</summary>
-            <p>Open Settings → License &amp; Plan inside the Argus UI and start the local 14-day Pro Trial to evaluate high-concurrency load testing, client-branded Executive Audit Reports, and JUnit XML exports. After 14 days your data remains intact and the app simply reverts to Community Edition.</p>
+            <p>Open Settings → License &amp; Plan inside the Qawire UI and start the local 14-day Pro Trial to evaluate high-concurrency load testing, client-branded Executive Audit Reports, and JUnit XML exports. After 14 days your data remains intact and the app simply reverts to Community Edition.</p>
           </details>
           <details>
-            <summary>Can I use Argus Community Edition at work?</summary>
-            <p>Yes, under the terms of AGPL-3.0-or-later for internal evaluation and open-source work. If you embed or operate Argus in proprietary commercial workflows without AGPL obligations, or need Pro/Team features, purchase a commercial offline license key.</p>
+            <summary>Can I use Qawire Community Edition at work?</summary>
+            <p>Yes, under the terms of AGPL-3.0-or-later for internal evaluation and open-source work. If you embed or operate Qawire in proprietary commercial workflows without AGPL obligations, or need Pro/Team features, purchase a commercial offline license key.</p>
           </details>
         </div>
       </div>
@@ -604,35 +605,36 @@
 
   <footer>
     <div class="container foot-row">
-      <div><strong>Argus</strong> — Local-First API, Protocol &amp; Load Testing Platform.</div>
+      <div><strong>Qawire</strong> — Local-First API, Protocol &amp; Load Testing Platform.</div>
       <div>
-        <a href="https://github.com/Weappex/argus" target="_blank" rel="noreferrer">GitHub</a> &nbsp;·&nbsp;
+        <a href="https://github.com/Weappex/qawire" target="_blank" rel="noreferrer">GitHub</a> &nbsp;·&nbsp;
         <a href="mailto:ahmedfadhl230@gmail.com">ahmedfadhl230@gmail.com</a>
       </div>
     </div>
   </footer>
 
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
-    <img id="lightboxImg" src="" alt="Expanded Argus screenshot" />
+    <img id="lightboxImg" src="" alt="Expanded Qawire screenshot" />
   </div>
 
   <script>
     const SNIPPETS = {
-      docker: `docker run -d --name argus \\
+      docker: `docker run -d --name qawire \\
   -p 3005:3005 -p 4700:4700 \\
-  -v argus-data:/app/data \\
-  ghcr.io/weappex/argus:latest
+  -v qawire-data:/app/data \\
+  --add-host=host.docker.internal:host-gateway \\
+  ghcr.io/weappex/qawire:latest
 # Open http://localhost:3005 -> click "Launch Live Demo"`,
-      local: `git clone https://github.com/Weappex/argus argus
-cd argus && pnpm install && pnpm build
-pnpm argus serve
+      windows: `docker run -d --name qawire -p 3005:3005 -p 4700:4700 -v qawire-data:/app/data --add-host=host.docker.internal:host-gateway ghcr.io/weappex/qawire:latest; Start-Process http://localhost:3005`,
+      local: `git clone https://github.com/Weappex/qawire qawire
+cd qawire && pnpm install && pnpm build
+pnpm qawire serve
 # Web UI: http://localhost:3005  |  API: http://localhost:4700`,
       mcp: `{
   "mcpServers": {
-    "argus-mcp": {
-      "command": "node",
-      "args": ["/path/to/argus/packages/mcp/dist/index.js"],
-      "env": { "ARGUS_API_URL": "http://127.0.0.1:4700" }
+    "qawire": {
+      "command": "docker",
+      "args": ["exec", "-i", "qawire", "node", "packages/mcp/dist/index.js"]
     }
   }
 }`
@@ -642,17 +644,17 @@ pnpm argus serve
       rest: {
         title: 'Stateful Multi-Persona Flows & RBAC Probes',
         desc: 'Chain extracted tokens and entity IDs across customer, manager, and admin personas. Catch IDOR leaks, schema drift, and regressions before deploy.',
-        code: `$ pnpm argus test --config .argus/config.json --auto-refine --fail-under 85
+        code: `$ pnpm qawire test --config .qawire/config.json --auto-refine --fail-under 85
 
 ✓ [happy]    POST /orders               201  (84ms)  captured ORDER_ID
 ✓ [business] PATCH /orders/{{id}}/approve 200 (61ms)  persona=manager
 ✓ [security] PATCH /orders/{{id}}/approve 403 (19ms)  persona=customer (blocked)
-✓ Health Score: 96% (Grade A+) — Report saved to argus-report.html`
+✓ Health Score: 96% (Grade A+) — Report saved to qawire-report.html`
       },
       grpc: {
         title: 'gRPC Explorer with v1 / v1alpha Fallback & Service Tree',
         desc: 'Inspect live servers via Server Reflection (even with self-signed dev certs), resolve transitive .proto dependencies automatically, and persist a searchable controller/method tree.',
-        code: `$ pnpm argus grpc 127.0.0.1:50051 --reflect --list
+        code: `$ pnpm qawire grpc 127.0.0.1:50051 --reflect --list
 
 api.orders.v1.OrderService
   ├─ GetPage         (unary)
@@ -672,7 +674,7 @@ api.orders.v1.OrderService
       load: {
         title: 'Real-Time Load Testing with P50/P95/P99 & Threshold Gates',
         desc: 'Run staged_vus or constant_rps benchmarks with live 1Hz SSE streaming charts. Pinpoint exact concurrency knees, database stalls, and reverse-proxy connection caps.',
-        code: `$ pnpm argus load http://127.0.0.1:5000/api/orders --vus 50 --duration 30 --p95-max 500
+        code: `$ pnpm qawire load http://127.0.0.1:5000/api/orders --vus 50 --duration 30 --p95-max 500
 
 Requests: 8,584   Peak RPS: 358   Error Rate: 0.12%
 Latency : P50 92ms | P90 218ms | P95 314ms | P99 498ms
@@ -681,7 +683,7 @@ Gate    : PASS (all SLA thresholds satisfied)`
       guide: {
         title: 'Post-Test Frontend Integration Guide + Live UI Prototype',
         desc: 'Generate framework-specific docs (Next.js, Flutter, Vue, or agnostic) grounded in verified live API responses — plus an interactive Light/Dark simulated app preview.',
-        code: `$ pnpm argus guide prj_demo --stack nextjs --format html --lang bilingual -o guide.html
+        code: `$ pnpm qawire guide prj_demo --stack nextjs --format html --lang bilingual -o guide.html
 
 ✓ Generated 8 verified screens, typed DTOs & fetch hooks
 ✓ Flagged 2 degraded endpoints for backend follow-up
@@ -690,10 +692,10 @@ Gate    : PASS (all SLA thresholds satisfied)`
       mcp: {
         title: '37 Zero-LLM MCP Tools for AI Coding Agents',
         desc: 'Let Cursor, Claude Code, Windsurf, or Antigravity discover endpoints, execute gRPC/SignalR probes, run load tests, and read live response fields with zero server-side LLM overhead.',
-        code: `argus_scan_api · argus_list_endpoints · argus_add_scenario · argus_run_tests
-argus_create_flow · argus_run_flow · argus_discover_protocols
-argus_inspect_grpc_services · argus_run_grpc_test · argus_run_websocket_test
-argus_run_load_test · argus_get_load_run · argus_generate_frontend_guide`
+        code: `qawire_scan_api · qawire_list_endpoints · qawire_add_scenario · qawire_run_tests
+qawire_create_flow · qawire_run_flow · qawire_discover_protocols
+qawire_inspect_grpc_services · qawire_run_grpc_test · qawire_run_websocket_test
+qawire_run_load_test · qawire_get_load_run · qawire_generate_frontend_guide`
       }
     };
 
@@ -758,7 +760,7 @@ argus_run_load_test · argus_get_load_run · argus_generate_frontend_guide`
       const next = root.classList.contains('light') ? 'dark' : 'light';
       root.classList.remove('light', 'dark');
       root.classList.add(next);
-      try { localStorage.setItem('argus-site-theme', next); } catch (e) {}
+      try { localStorage.setItem('qawire-site-theme', next); } catch (e) {}
       syncThemeIcon();
     });
 

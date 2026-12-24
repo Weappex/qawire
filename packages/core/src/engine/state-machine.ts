@@ -1,4 +1,4 @@
-import { extractJsonPath } from '@argus/shared';
+import { extractJsonPath } from '@qawire/shared';
 
 export interface StateVariable {
   key: string;
@@ -593,8 +593,8 @@ export class ExecutionStateMachine {
       const s = String(val).trim();
       if (
         !s ||
-        s === 'argus_test_valid_string' ||
-        s === 'argus_sec_probe' ||
+        s === 'qawire_test_valid_string' ||
+        s === 'qawire_sec_probe' ||
         s.includes("'") ||
         s.includes('--') ||
         s.includes('{{')
@@ -1061,7 +1061,7 @@ export function configureAuthScenarioState(params: {
     for (const k of Object.keys(params.payload)) {
       const lk = k.toLowerCase();
       if (lk.includes('refresh') || lk.includes('token')) {
-        params.payload[k] = 'argus_disposable_revoke_probe_token';
+        params.payload[k] = 'qawire_disposable_revoke_probe_token';
       }
     }
     return { isAuthEndpoint: true, suggestedSuccessCode: 200 };

@@ -1,7 +1,7 @@
 import { db, sqliteClient } from '../db/index.js';
 import { endpoints, fields, validationRules, projects, testScenarios } from '../db/schema.js';
 import { eq, and, count } from 'drizzle-orm';
-import { createId, Endpoint } from '@argus/shared';
+import { createId, Endpoint } from '@qawire/shared';
 
 export class EndpointService {
   async listByProject(

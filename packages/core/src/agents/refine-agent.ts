@@ -3,7 +3,7 @@ import {
   extractFieldsFromSampleBody,
   extractJsonPath,
   type FieldTypeAssertion,
-} from '@argus/shared';
+} from '@qawire/shared';
 import {
   extractEntityFromEndpointPath,
   normalizeEntityKey,
@@ -100,17 +100,17 @@ export class RefineAgent {
           };
           const b = { ...(mod.request.body || {}) };
           b.initialSectionId = '{{state:SECTION_ID}}';
-          b.guardianPrimaryPhone = '+967771234567';
+          b.guardianPrimaryPhone = '+15550101234';
           b.admissionNumber = 'adm_{{$random}}';
           b.nationalId = 'nid_{{$random}}';
           b.guardianNationalId = 'gnid_{{$random}}';
           b.guardianEmail = 'guardian_{{$random}}@school.test';
-          b.address = "Sana'a, Yemen";
+          b.address = "Springfield, US";
           b.dateOfBirth = '2014-05-15T00:00:00Z';
-          b.fullNameArabic = 'أحمد محمد السنحاني';
-          b.fullNameEnglish = 'Ahmed Mohammed';
-          b.guardianFullNameArabic = 'محمد السنحاني';
-          b.guardianFullNameEnglish = 'Mohammed Al-Sanhani';
+          b.fullNameArabic = 'Alex Rivera';
+          b.fullNameEnglish = 'Alex Rivera';
+          b.guardianFullNameArabic = 'Jordan Rivera';
+          b.guardianFullNameEnglish = 'Jordan Rivera';
           b.hasChronicConditions = false;
           mod.request.body = b;
 
@@ -276,7 +276,7 @@ export class RefineAgent {
           b.employeeNumber = 'EMP_{{$random}}';
           b.nationalId = 'nid_{{$random}}';
           b.email = 'staff_{{$random}}@school.test';
-          b.primaryPhone = '+967771234567';
+          b.primaryPhone = '+15550101234';
           b.joiningDate = '2026-09-01T00:00:00Z';
           b.dateOfBirth = '1990-01-01T00:00:00Z';
           mod.request.body = b;
@@ -470,9 +470,9 @@ export class RefineAgent {
             ) {
               bodyClone[cleanFieldName] = 1;
             } else if (lowerFld.includes('guardianprimaryphone') || lowerFld.includes('primaryphone')) {
-              bodyClone[cleanFieldName] = '+967771234567';
+              bodyClone[cleanFieldName] = '+15550101234';
             } else if (lowerFld.includes('address')) {
-              bodyClone[cleanFieldName] = "Sana'a, Yemen";
+              bodyClone[cleanFieldName] = "Springfield, US";
             } else if (lowerFld.includes('admissionnumber') || lowerFld.includes('admission')) {
               bodyClone[cleanFieldName] = `adm_{{$random}}`;
             } else if (lowerFld.includes('nationalid') || lowerFld.includes('guardiannationalid')) {
@@ -480,11 +480,11 @@ export class RefineAgent {
             } else if (lowerFld.includes('nationality')) {
               bodyClone[cleanFieldName] = 'Yemeni';
             } else if (lowerFld.includes('arabic') || lowerFld.endsWith('ar')) {
-              bodyClone[cleanFieldName] = 'أحمد محمد السنحاني';
+              bodyClone[cleanFieldName] = 'Alex Rivera';
             } else if (lowerFld.includes('english') || lowerFld.endsWith('en')) {
-              bodyClone[cleanFieldName] = 'Ahmed Mohammed';
+              bodyClone[cleanFieldName] = 'Alex Rivera';
             } else if (lowerFld.includes('phone') || lowerFld.includes('mobile')) {
-              bodyClone[cleanFieldName] = '+967771234567';
+              bodyClone[cleanFieldName] = '+15550101234';
             } else if (
               /\b(date|dob|deadline|time|from|until|effective)\b/i.test(cleanFieldName) ||
               /(date|dob|deadline|time|createdat|updatedat|deletedat|expiresat|publishedat|acknowledgedat)$/i.test(
@@ -750,7 +750,7 @@ export class RefineAgent {
 
         for (const [k, v] of Object.entries(bodyClone)) {
           const lk = k.toLowerCase();
-          if (typeof v === 'string' && (v.includes('11111111') || v.includes('argus_test'))) {
+          if (typeof v === 'string' && (v.includes('11111111') || v.includes('qawire_test'))) {
             if (lk.includes('manager') || lk.includes('supervisor') || lk.includes('designation') || lk.includes('staff')) {
               delete bodyClone[k];
               fixedFk = true;

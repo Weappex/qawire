@@ -2,7 +2,7 @@ import {
   ApiBlueprint, 
   BusinessFlow, 
   TestScenario 
-} from '@argus/shared';
+} from '@qawire/shared';
 import { LLMClient, LLMConfig } from './llm-client.js';
 import { ExplorerAgent, ResourceGroup } from './explorer-agent.js';
 import { FlowAgent } from './flow-agent.js';

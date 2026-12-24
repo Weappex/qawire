@@ -1,7 +1,7 @@
 import fs from 'fs';
 import chalk from 'chalk';
-import { WebSocketRunner } from '@argus/core';
-import type { WebSocketStep, WebSocketTestSpec } from '@argus/shared';
+import { WebSocketRunner } from '@qawire/core';
+import type { WebSocketStep, WebSocketTestSpec } from '@qawire/shared';
 
 function parseHeaders(items: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};

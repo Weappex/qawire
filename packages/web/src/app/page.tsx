@@ -54,7 +54,7 @@ export default function DashboardPage() {
       const data = await api.getProjects();
       setProjects(data);
     } catch (err: any) {
-      setError(err.message || 'Failed to connect to Argus Server');
+      setError(err.message || 'Failed to connect to Qawire Server');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -127,7 +127,7 @@ export default function DashboardPage() {
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Projects
             </span>
-            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg qawire-kpi-icon flex items-center justify-center">
               <FolderGit2 className="w-4 h-4" />
             </div>
           </div>
@@ -140,7 +140,7 @@ export default function DashboardPage() {
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Endpoints
             </span>
-            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg qawire-kpi-icon flex items-center justify-center">
               <Route className="w-4 h-4" />
             </div>
           </div>
@@ -153,7 +153,7 @@ export default function DashboardPage() {
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Operations
             </span>
-            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg qawire-kpi-icon flex items-center justify-center">
               <FlaskConical className="w-4 h-4" />
             </div>
           </div>
@@ -166,7 +166,7 @@ export default function DashboardPage() {
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Avg Health
             </span>
-            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg qawire-kpi-icon flex items-center justify-center">
               <Activity className="w-4 h-4" />
             </div>
           </div>
@@ -217,7 +217,7 @@ export default function DashboardPage() {
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded-md text-xs transition-colors ${
                 viewMode === 'table'
-                  ? 'argus-nav-active'
+                  ? 'qawire-nav-active'
                   : 'text-slate-400 hover:text-white border border-transparent'
               }`}
               title="Table view"

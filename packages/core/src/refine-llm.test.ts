@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { TestScenario } from '@argus/shared';
+import type { TestScenario } from '@qawire/shared';
 import { refineUnresolvedWithLLM } from './agents/refine-llm.js';
 import { LLMClient } from './agents/llm-client.js';
 

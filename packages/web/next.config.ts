@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ['@argus/shared'],
+  transpilePackages: ['@qawire/shared'],
   async rewrites() {
     return [
       {

@@ -1,4 +1,4 @@
-import { IngestionManager } from '@argus/core';
+import { IngestionManager } from '@qawire/core';
 import chalk from 'chalk';
 import ora from 'ora';
 import fs from 'fs';

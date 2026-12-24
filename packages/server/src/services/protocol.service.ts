@@ -10,7 +10,7 @@ import {
   LLMClient,
   ProtoParser,
   WebSocketRunner,
-} from '@argus/core';
+} from '@qawire/core';
 import {
   createId,
   CreateProtocolTestSchema,
@@ -29,7 +29,7 @@ import {
   type WebSocketTestSpec,
   type WsCatalog,
   type WsHubDescriptor,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { db } from '../db/index.js';
 import { projects, protocolRuns, protocolTests } from '../db/schema.js';
 import {

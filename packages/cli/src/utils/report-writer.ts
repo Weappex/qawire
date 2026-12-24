@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { ReportWriter as CoreReportWriter, type ReportData } from '@argus/core';
+import { ReportWriter as CoreReportWriter, type ReportData } from '@qawire/core';
 
 export type { ReportData };
 

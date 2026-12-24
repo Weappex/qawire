@@ -31,7 +31,7 @@ export class HttpClient {
     const timer = setTimeout(() => controller.abort(), timeout);
 
     const headers: Record<string, string> = {
-      'User-Agent': 'Argus-Autonomous-Test-Runner/1.0',
+      'User-Agent': 'Qawire-Autonomous-Test-Runner/1.0',
       ...(options.headers || {}),
     };
 

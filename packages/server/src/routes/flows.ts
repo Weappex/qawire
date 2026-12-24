@@ -11,8 +11,8 @@ import {
   testResults,
   manualRequests,
 } from '../db/schema.js';
-import { ExecutionEngine, FlowAgent, HealthScoreCalculator, LLMClient } from '@argus/core';
-import { createId, TestScenario } from '@argus/shared';
+import { ExecutionEngine, FlowAgent, HealthScoreCalculator, LLMClient } from '@qawire/core';
+import { createId, TestScenario } from '@qawire/shared';
 import {
   buildProjectBlueprint,
   getActiveExecutionSettings,

@@ -5,7 +5,7 @@ export default defineConfig({
   out: './src/db/migrations',
   dialect: 'sqlite',
   dbCredentials: {
-    url: process.env.DATABASE_PATH || './data/argus.db',
+    url: process.env.DATABASE_PATH || './data/qawire.db',
   },
 });
 

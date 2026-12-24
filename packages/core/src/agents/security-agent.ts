@@ -1,4 +1,4 @@
-import { BlueprintEndpoint, TestScenario, createId, isPublicBootstrapEndpoint } from '@argus/shared';
+import { BlueprintEndpoint, TestScenario, createId, isPublicBootstrapEndpoint } from '@qawire/shared';
 import { interpolateEndpointPathWithState } from '../engine/state-machine.js';
 
 export class SecurityAgent {
@@ -28,7 +28,7 @@ export class SecurityAgent {
           } else if (f.format === 'uuid' || lf === 'id' || lf.endsWith('id')) {
             bodyPayload[f.name] = '11111111-1111-1111-1111-111111111111';
           } else {
-            bodyPayload[f.name] = 'argus_sec_probe';
+            bodyPayload[f.name] = 'qawire_sec_probe';
           }
         }
       }

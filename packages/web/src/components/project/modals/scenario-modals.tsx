@@ -32,7 +32,7 @@ import {
   type ExpressionAssertion,
   type BusinessAssertion,
   type ProjectPersona,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { api } from '@/lib/api';
 
 export interface AddEndpointModalProps {
@@ -366,13 +366,13 @@ export function ScenarioEditorModal({
   };
 
   const handleDragStartField = (e: React.DragEvent, field: DiscoveredFieldDescriptor) => {
-    e.dataTransfer.setData('application/x-argus-field', JSON.stringify(field));
+    e.dataTransfer.setData('application/x-qawire-field', JSON.stringify(field));
     e.dataTransfer.setData('text/plain', field.path);
     e.dataTransfer.effectAllowed = 'copy';
   };
 
   const readDroppedField = (e: React.DragEvent): DiscoveredFieldDescriptor | null => {
-    const rawJson = e.dataTransfer.getData('application/x-argus-field');
+    const rawJson = e.dataTransfer.getData('application/x-qawire-field');
     if (rawJson) {
       try {
         return JSON.parse(rawJson);
@@ -1157,7 +1157,7 @@ export function ScenarioEditorModal({
               </div>
 
               {/* Shared datalist for easy autocomplete on every visual slot */}
-              <datalist id="argus-visual-fields-datalist">
+              <datalist id="qawire-visual-fields-datalist">
                 {allVisualFields.map((f) => (
                   <option key={f.path} value={f.path}>
                     {f.label} ({f.expectedType})
@@ -1267,7 +1267,7 @@ export function ScenarioEditorModal({
                                 <div className="sm:col-span-4">
                                   <input
                                     type="text"
-                                    list="argus-visual-fields-datalist"
+                                    list="qawire-visual-fields-datalist"
                                     value={parsedVisual.left}
                                     onChange={(e) => updateVisual({ left: e.target.value })}
                                     onDragOver={(e) => {
@@ -1326,7 +1326,7 @@ export function ScenarioEditorModal({
                                     <div className="sm:col-span-4">
                                       <input
                                         type="text"
-                                        list="argus-visual-fields-datalist"
+                                        list="qawire-visual-fields-datalist"
                                         value={parsedVisual.right}
                                         onChange={(e) =>
                                           updateVisual({
@@ -1367,7 +1367,7 @@ export function ScenarioEditorModal({
                                 <div className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center pl-2 border-l-2 border-[#38BDF8]/40">
                                   <input
                                     type="text"
-                                    list="argus-visual-fields-datalist"
+                                    list="qawire-visual-fields-datalist"
                                     value={parsedVisual.right}
                                     onChange={(e) =>
                                       updateVisual({
@@ -1406,7 +1406,7 @@ export function ScenarioEditorModal({
                                   </select>
                                   <input
                                     type="text"
-                                    list="argus-visual-fields-datalist"
+                                    list="qawire-visual-fields-datalist"
                                     value={parsedVisual.mathRight || ''}
                                     onChange={(e) =>
                                       updateVisual({

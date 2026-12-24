@@ -5,19 +5,19 @@ import { Header } from '@/components/layout/header';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 
 export const metadata: Metadata = {
-  title: 'Argus — API Testing Platform',
+  title: 'Qawire — API Testing Platform',
   description: 'Contract discovery, scenario generation, and live API testing.',
 };
 
 const THEME_BOOTSTRAP_SCRIPT = `
 (function () {
   try {
-    var stored = window.localStorage.getItem('argus-theme');
+    var stored = window.localStorage.getItem('qawire-theme');
     var pref = (stored === 'light' || stored === 'dark' || stored === 'system') ? stored : 'dark';
     var resolved = pref === 'system'
       ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
       : pref;
-    var storedAccent = window.localStorage.getItem('argus-accent');
+    var storedAccent = window.localStorage.getItem('qawire-accent');
     var accent = (storedAccent === 'mono' || storedAccent === 'cobalt' || storedAccent === 'emerald') ? storedAccent : 'mono';
     var root = document.documentElement;
     root.classList.remove('light', 'dark');

@@ -6,7 +6,7 @@ import {
   detectSemanticValueType,
   extractJsonPath,
   createId,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { HttpClient, HttpResponseResult } from './http-client.js';
 import { ExecutionStateMachine } from './state-machine.js';
 import { SafeExpressionEvaluator } from './expression-evaluator.js';

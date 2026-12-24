@@ -5,7 +5,7 @@ import type {
   FrontendScreen,
   FrontendStackSnippet,
   FrontendTargetStack,
-} from '@argus/shared';
+} from '@qawire/shared';
 
 function toPascalCase(raw: string): string {
   const cleaned = String(raw || 'Model')

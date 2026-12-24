@@ -1,4 +1,4 @@
-# Argus Default Configuration
+# Qawire Default Configuration
 
 server:
   port: 4700
@@ -7,7 +7,7 @@ server:
     origins: ["http://localhost:3000"]
 
 database:
-  path: ./data/argus.db
+  path: ./data/qawire.db
 
 llm:
   provider: gemini          # gemini | openai | claude | ollama

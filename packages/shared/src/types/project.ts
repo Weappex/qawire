@@ -78,7 +78,7 @@ export interface ProjectConfig {
   variables?: Record<string, any>;
   locale?: string;
   executionProfile?: ExecutionProfile;
-  dataSignaturePrefix?: string; // Default: 'argus_test_'
+  dataSignaturePrefix?: string; // Default: 'qawire_test_'
   activeEnvironment?: string | null;
   environments?: EnvironmentProfile[];
   personas?: ProjectPersona[];

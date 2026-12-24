@@ -1,4 +1,4 @@
-import { ApiBlueprint, BlueprintEndpoint, BlueprintField, createId } from '@argus/shared';
+import { ApiBlueprint, BlueprintEndpoint, BlueprintField, createId } from '@qawire/shared';
 
 export interface ParseGraphQLOptions {
   projectId: string;
@@ -9,7 +9,7 @@ export interface ParseGraphQLOptions {
 
 /**
  * Parses GraphQL Introspection JSON or GraphQL SDL (Query & Mutation blocks)
- * into normalized Argus ApiBlueprint endpoints.
+ * into normalized Qawire ApiBlueprint endpoints.
  */
 export class GraphQLParser {
   parse(options: ParseGraphQLOptions): ApiBlueprint {

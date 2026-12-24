@@ -1,4 +1,4 @@
-import type { EnvironmentProfile, ProjectPersona, SloConfig, WebhookTarget } from '@argus/shared';
+import type { EnvironmentProfile, ProjectPersona, SloConfig, WebhookTarget } from '@qawire/shared';
 import { decryptProjectSecrets } from './secrets.js';
 
 export interface EffectiveExecutionContext {

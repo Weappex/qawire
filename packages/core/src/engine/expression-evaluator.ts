@@ -1,4 +1,4 @@
-import { extractJsonPath } from '@argus/shared';
+import { extractJsonPath } from '@qawire/shared';
 
 export interface ExpressionContext {
   responseBody: any;
@@ -452,7 +452,7 @@ class Parser {
 }
 
 /**
- * Zero-eval safe math, comparison, and business formula evaluator for Argus assertions.
+ * Zero-eval safe math, comparison, and business formula evaluator for Qawire assertions.
  * Example expressions:
  *  - "$.data.total == $.data.subtotal + $.data.tax - $.data.discount"
  *  - "$.data.balance == {{state:PREV_BALANCE}} - $req.amount"

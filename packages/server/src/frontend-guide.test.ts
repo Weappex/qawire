@@ -4,11 +4,11 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 
-const tempDbPath = path.join(os.tmpdir(), `argus-fguide-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
+const tempDbPath = path.join(os.tmpdir(), `qawire-fguide-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
 process.env.DATABASE_PATH = tempDbPath;
 process.env.NODE_ENV = 'test';
 
-describe('Argus Frontend Guide REST API', () => {
+describe('Qawire Frontend Guide REST API', () => {
   let app: FastifyInstance;
   let projectId: string;
 

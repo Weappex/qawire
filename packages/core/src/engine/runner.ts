@@ -5,7 +5,7 @@ import {
   TestResult,
   TestStatus,
   createId,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { HttpClient } from './http-client.js';
 import { ExecutionStateMachine, joinBaseUrlAndPath } from './state-machine.js';
 import { AssertionEngine } from './assertion-engine.js';

@@ -1,4 +1,4 @@
-import type { LoadLatencyStats } from '@argus/shared';
+import type { LoadLatencyStats } from '@qawire/shared';
 
 /**
  * O(1) bounded-memory log-linear latency histogram covering 0..60,000ms+

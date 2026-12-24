@@ -1,4 +1,4 @@
-import { ApiBlueprint } from '@argus/shared';
+import { ApiBlueprint } from '@qawire/shared';
 import { CodeAnalyzer, SupportedFramework } from './base.js';
 import { ExpressAnalyzer } from './express.js';
 import { NestJSAnalyzer } from './nestjs.js';

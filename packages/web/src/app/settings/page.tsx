@@ -177,11 +177,11 @@ export default function SettingsPage() {
             setIncludeResponseBodies(data.reporting.includeResponseBodies ?? true);
           }
           if (data.ui) {
-            if (!window.localStorage.getItem('argus-theme') && data.ui.theme) {
+            if (!window.localStorage.getItem('qawire-theme') && data.ui.theme) {
               setTheme(data.ui.theme);
               setGlobalTheme(data.ui.theme);
             }
-            if (!window.localStorage.getItem('argus-accent') && data.ui.accent) {
+            if (!window.localStorage.getItem('qawire-accent') && data.ui.accent) {
               setAccent(data.ui.accent);
               setGlobalAccent(data.ui.accent);
             }
@@ -413,14 +413,14 @@ export default function SettingsPage() {
 
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider font-mono">
-              Offline Ed25519 License Key (ARGUS1....)
+              Offline Ed25519 License Key (QAWIRE1....)
             </label>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="text"
                 value={licenseKeyInput}
                 onChange={(e) => setLicenseKeyInput(e.target.value)}
-                placeholder="Paste ARGUS1.<payload>.<signature>"
+                placeholder="Paste QAWIRE1.<payload>.<signature>"
                 className="flex-1 px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-mono text-slate-200 focus:outline-none focus:border-primary"
               />
               <button
@@ -445,7 +445,7 @@ export default function SettingsPage() {
             {licenseStatus?.licensedTo && (
               <p className="text-[11px] text-slate-400">
                 Licensed to <span className="font-semibold text-slate-200">{licenseStatus.licensedTo}</span>
-                {licenseStatus.source === 'env' ? ' (via ARGUS_LICENSE_KEY env)' : ''}
+                {licenseStatus.source === 'env' ? ' (via QAWIRE_LICENSE_KEY env)' : ''}
               </p>
             )}
           </div>
@@ -695,7 +695,7 @@ export default function SettingsPage() {
                     }}
                     className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-semibold transition-colors ${
                       active
-                        ? 'argus-nav-active'
+                        ? 'qawire-nav-active'
                         : 'bg-background border-border text-zinc-500 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100'
                     }`}
                   >
@@ -745,7 +745,7 @@ export default function SettingsPage() {
                     }}
                     className={`flex items-start gap-3 p-3 rounded-lg border text-left transition-colors ${
                       active
-                        ? 'argus-nav-active'
+                        ? 'qawire-nav-active'
                         : 'bg-background border-border text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100'
                     }`}
                   >
@@ -805,11 +805,11 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Section 4: About Argus */}
+        {/* Section 4: About Qawire */}
         <div className="panel p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <div className="text-sm font-medium text-slate-100 flex items-center gap-2">
-              Argus v1.0.0
+              Qawire v1.1.0
               <span className="text-[11px] font-mono text-slate-500">local</span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">

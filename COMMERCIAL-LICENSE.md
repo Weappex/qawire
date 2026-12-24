@@ -1,9 +1,9 @@
-# Argus Commercial License & Open-Core Guide
+# Qawire Commercial License & Open-Core Guide
 
-Argus follows a transparent **Open-Core / Dual-License** model:
+Qawire follows a transparent **Open-Core / Dual-License** model:
 
-- **Argus Community Edition** is free and source-available under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)**. Individual developers and open-source teams can inspect every line of code, self-host locally, and run REST, gRPC, WebSocket/SignalR, and basic load tests with zero account required.
-- **Argus Pro, Team, and Enterprise Editions** are licensed commercially with **offline Ed25519-signed license keys** (no phone-home telemetry required — safe for air-gapped networks).
+- **Qawire Community Edition** is free and source-available under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)**. Individual developers and open-source teams can inspect every line of code, self-host locally, and run REST, gRPC, WebSocket/SignalR, and basic load tests with zero account required.
+- **Qawire Pro, Team, and Enterprise Editions** are licensed commercially with **offline Ed25519-signed license keys** (no phone-home telemetry required — safe for air-gapped networks).
 
 ## Feature Comparison
 
@@ -21,14 +21,14 @@ Argus follows a transparent **Open-Core / Dual-License** model:
 
 ## Activating a License Key (100% Offline)
 
-1. Open **Settings → License & Plan** (`/settings#license`) in the Argus Web UI.
-2. Start a **Free 14-Day Pro Trial** (local evaluation) **or** paste your signed `ARGUS1....` license key.
+1. Open **Settings → License & Plan** (`/settings#license`) in the Qawire Web UI.
+2. Start a **Free 14-Day Pro Trial** (local evaluation) **or** paste your signed `QAWIRE1....` license key.
 3. For Docker / CI / air-gapped servers, you can also set the environment variable:
 
 ```bash
-ARGUS_LICENSE_KEY=ARGUS1.<payload>.<signature>
+QAWIRE_LICENSE_KEY=QAWIRE1.<payload>.<signature>
 ```
 
 ## Commercial Inquiries & Audits
 
-For Pro/Team/Enterprise On-Premise licenses or dedicated API/gRPC/SignalR/Load readiness audits, contact the Argus maintainer.
+For Pro/Team/Enterprise On-Premise licenses or dedicated API/gRPC/SignalR/Load readiness audits, contact the Qawire maintainer.

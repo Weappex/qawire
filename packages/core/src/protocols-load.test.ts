@@ -115,7 +115,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
     });
 
     // Start gRPC loopback
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argus-grpc-test-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qawire-grpc-test-'));
     const protoFile = path.join(tmpDir, 'echo.proto');
     fs.writeFileSync(protoFile, TEST_PROTO, 'utf8');
     const pkgDef = protoLoader.loadSync(protoFile, {

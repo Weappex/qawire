@@ -44,7 +44,7 @@ jobs:
         id: meta_ghcr
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/weappex/argus
+          images: ghcr.io/weappex/qawire
           tags: |
             type=ref,event=tag
             type=semver,pattern={{major}}.{{minor}}
@@ -66,7 +66,7 @@ jobs:
         id: meta_dh
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.DOCKERHUB_USERNAME }}/argus
+          images: ${{ env.DOCKERHUB_USERNAME }}/qawire
           tags: |
             type=ref,event=tag
             type=semver,pattern={{major}}.{{minor}}

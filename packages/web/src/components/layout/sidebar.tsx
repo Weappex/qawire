@@ -85,17 +85,17 @@ export function Sidebar() {
               href="/"
               className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity"
             >
-              <div className="w-8 h-8 rounded-lg argus-brand-mark flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg qawire-brand-mark flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <h1 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-50 flex items-center gap-1.5">
-                  Argus
+                  Qawire
                   <span
                     className={cn(
                       'text-[9px] uppercase font-mono px-1.5 py-0.5 rounded border font-semibold',
                       planBadge.isPaid
-                        ? 'argus-nav-active'
+                        ? 'qawire-nav-active'
                         : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800'
                     )}
                   >
@@ -144,7 +144,7 @@ export function Sidebar() {
                     'flex items-center rounded-lg text-sm font-medium transition-colors',
                     collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2',
                     isActive
-                      ? 'argus-nav-active font-semibold'
+                      ? 'qawire-nav-active font-semibold'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-transparent'
                   )}
                 >
@@ -182,7 +182,7 @@ export function Sidebar() {
                         'flex items-center rounded-lg text-xs font-medium transition-colors',
                         collapsed ? 'justify-center p-2.5' : 'justify-between gap-2 px-3 py-2',
                         active
-                          ? 'argus-nav-active font-semibold'
+                          ? 'qawire-nav-active font-semibold'
                           : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-transparent'
                       )}
                     >
@@ -225,7 +225,7 @@ export function Sidebar() {
           collapsed ? 'justify-center p-3' : 'justify-between gap-2 px-3 py-3.5'
         )}
       >
-        {!collapsed && <span className="text-[11px] whitespace-nowrap">v1.0.0 Local</span>}
+        {!collapsed && <span className="text-[11px] whitespace-nowrap">v1.1.0 Local</span>}
         <span
           className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap"
           title="Engine Online"

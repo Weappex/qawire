@@ -1,4 +1,4 @@
-import { TestResult } from '@argus/shared';
+import { TestResult } from '@qawire/shared';
 
 export interface HealthScoreBreakdown {
   score: number; // 0 - 100

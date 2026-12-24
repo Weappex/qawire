@@ -1,4 +1,4 @@
-import { BlueprintField } from '@argus/shared';
+import { BlueprintField } from '@qawire/shared';
 import { nanoid } from 'nanoid';
 import {
   EndpointEntityInfo,
@@ -276,7 +276,7 @@ export class DataAgent {
       return 'بيانات اختبار أرجوس';
     }
     if (lowerName.includes('code') || lowerName.includes('identifier') || lowerName.includes('slug')) {
-      return `argus-${idSuffix}-{{$random}}`.toLowerCase();
+      return `qawire-${idSuffix}-{{$random}}`.toLowerCase();
     }
     if (lowerName.includes('name') || lowerName.includes('title')) {
       return `Argus_${idSuffix}`;
@@ -285,7 +285,7 @@ export class DataAgent {
       return '+967771234567';
     }
     if (lowerName.includes('url') || lowerName.includes('uri') || lowerName.includes('website')) {
-      return 'https://example.com/argus-test';
+      return 'https://example.com/qawire-test';
     }
     if (lowerName.includes('price') || lowerName.includes('amount') || lowerName.includes('cost')) {
       return 49.99;

@@ -1,4 +1,4 @@
-import type { WebhookEvent, WebhookTarget } from '@argus/shared';
+import type { WebhookEvent, WebhookTarget } from '@qawire/shared';
 
 export interface WebhookDispatchResult {
   id: string;
@@ -31,7 +31,7 @@ function buildWebhookBody(
   payload: WebhookAlertPayload
 ): Record<string, any> {
   const envTag = payload.environment ? ` [${payload.environment}]` : '';
-  const headline = `Argus QA${envTag} • ${payload.projectName} — ${event.replace(/_/g, ' ').toUpperCase()}`;
+  const headline = `Qawire QA${envTag} • ${payload.projectName} — ${event.replace(/_/g, ' ').toUpperCase()}`;
 
   if (target.provider === 'slack') {
     return {

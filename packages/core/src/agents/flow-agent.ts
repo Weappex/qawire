@@ -7,7 +7,7 @@ import {
   createId,
   DomainType,
   TestScenario,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { ResourceGroup } from './explorer-agent.js';
 import { LLMClient } from './llm-client.js';
 import { DataAgent } from './data-agent.js';
@@ -117,7 +117,7 @@ export class FlowAgent {
     const useAi = options.useAi !== false;
     const rawResult = useAi
       ? await this.llm.generateStructured({
-          system: 'You are Argus Flow Agent. Create realistic end-to-end business flows (e.g. Auth, CRUD lifecycle, E-Commerce checkout) by chaining dependent API endpoints in logical order.',
+          system: 'You are Qawire Flow Agent. Create realistic end-to-end business flows (e.g. Auth, CRUD lifecycle, E-Commerce checkout) by chaining dependent API endpoints in logical order.',
           prompt: `Endpoints:\n${JSON.stringify(endpoints.map((e) => ({ path: e.path, method: e.method, summary: e.summary })), null, 2)}`,
           schema: FlowOutputSchema,
           cacheKey: `flows_${projectId}_${endpoints.length}`,
@@ -475,7 +475,7 @@ export class FlowAgent {
     const dataAgent = new DataAgent();
     let usedHeuristic = false;
     const raw = await this.llm.generateStructured({
-      system: `You are Argus AI Flow Architect. Convert the user's natural-language journey (Arabic or English) into a concrete multi-step API Business Flow using ONLY endpoints from the provided endpoint catalog.
+      system: `You are Qawire AI Flow Architect. Convert the user's natural-language journey (Arabic or English) into a concrete multi-step API Business Flow using ONLY endpoints from the provided endpoint catalog.
 
 You MUST return a single JSON object matching this EXACT schema:
 {

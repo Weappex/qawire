@@ -41,7 +41,7 @@ export async function serveCommand(options: ServeOptions): Promise<void> {
 
   console.log(
     boxen(
-      chalk.bold.cyan('ARGUS PLATFORM STARTUP') + '\n\n' +
+      chalk.bold.cyan('QAWIRE PLATFORM STARTUP') + '\n\n' +
       chalk.white(`• Backend Engine: `) + chalk.green(`http://localhost:${port}`) + '\n' +
       (startWeb
         ? chalk.white(`• Next.js Web UI: `) + chalk.green(`http://localhost:${webPort}`) + '\n'
@@ -69,7 +69,7 @@ export async function serveCommand(options: ServeOptions): Promise<void> {
   children.push(serverProcess);
 
   if (startWeb && fs.existsSync(path.join(rootDir, 'packages/web/.next'))) {
-    const webProcess = spawn('pnpm', ['--filter', '@argus/web', 'start', '-p', webPort], {
+    const webProcess = spawn('pnpm', ['--filter', '@qawire/web', 'start', '-p', webPort], {
       cwd: rootDir,
       stdio: 'inherit',
       env: {

@@ -80,7 +80,9 @@ export function assertSafeTargetUrl(rawUrl: string): void {
     );
   }
 
-  if (process.env.ARGUS_BLOCK_PRIVATE_NETWORKS === 'true') {
+  const blockPrivate =
+    process.env.QAWIRE_BLOCK_PRIVATE_NETWORKS ?? process.env.ARGUS_BLOCK_PRIVATE_NETWORKS;
+  if (blockPrivate === 'true') {
     if (host === 'localhost' || host.endsWith('.local') || isPrivateOrLoopbackIp(host)) {
       throw new SecurityGuardError(
         'Access to private or loopback networks is blocked by policy',
@@ -92,7 +94,7 @@ export function assertSafeTargetUrl(rawUrl: string): void {
 }
 
 export function getAllowedWorkspaceRoots(): string[] | null {
-  const raw = (process.env.ARGUS_WORKSPACE_ROOTS || '').trim();
+  const raw = (process.env.QAWIRE_WORKSPACE_ROOTS || process.env.ARGUS_WORKSPACE_ROOTS || '').trim();
   if (raw) {
     return raw
       .split(',')
@@ -112,7 +114,7 @@ export function assertSafeWorkspacePath(targetPath: string): void {
 
   if (roots.length === 0) {
     throw new SecurityGuardError(
-      'Codebase scanning is disabled in production unless ARGUS_WORKSPACE_ROOTS is configured',
+      'Codebase scanning is disabled in production unless QAWIRE_WORKSPACE_ROOTS is configured',
       403,
       'WORKSPACE_PATH_BLOCKED'
     );
@@ -132,7 +134,7 @@ export function assertSafeWorkspacePath(targetPath: string): void {
 
   if (!isAllowed) {
     throw new SecurityGuardError(
-      'Codebase path is outside ARGUS_WORKSPACE_ROOTS allowlist',
+      'Codebase path is outside QAWIRE_WORKSPACE_ROOTS allowlist',
       403,
       'WORKSPACE_PATH_BLOCKED'
     );

@@ -15,9 +15,9 @@ import type {
   TestRun,
   TestScenario,
   ValidationRule,
-} from '@argus/shared';
+} from '@qawire/shared';
 
-describe('Post-Test Frontend Implementation Guide (@argus/core)', () => {
+describe('Post-Test Frontend Implementation Guide (@qawire/core)', () => {
   const now = '2026-11-27T00:00:00.000Z';
 
   const sampleProject: Project = {

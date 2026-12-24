@@ -16,8 +16,8 @@ import {
   ReportWriter,
   ReportData,
   ExecutiveAuditReportWriter,
-} from '@argus/core';
-import { createId, buildReportHierarchy, type ExecutiveAuditReportOptions } from '@argus/shared';
+} from '@qawire/core';
+import { createId, buildReportHierarchy, type ExecutiveAuditReportOptions } from '@qawire/shared';
 
 const healthCalculator = new HealthScoreCalculator();
 
@@ -393,7 +393,7 @@ export class ReportService {
     });
 
     const reportData: ReportData = {
-      title: project?.name || 'Argus Test Run',
+      title: project?.name || 'Qawire Test Run',
       baseUrl: project?.baseUrl || 'http://localhost',
       runId: report.runId,
       timestamp: run?.startedAt || report.generatedAt,
@@ -412,27 +412,27 @@ export class ReportService {
     if (fmt === 'markdown' || fmt === 'md') {
       return {
         contentType: 'text/markdown; charset=utf-8',
-        filename: `argus-report-${report.id}.md`,
+        filename: `qawire-report-${report.id}.md`,
         body: ReportWriter.generateMarkdown(reportData),
       };
     }
     if (fmt === 'junit' || fmt === 'xml') {
       return {
         contentType: 'application/xml; charset=utf-8',
-        filename: `argus-results-${report.id}.xml`,
+        filename: `qawire-results-${report.id}.xml`,
         body: ReportWriter.generateJUnitXml(reportData),
       };
     }
     if (fmt === 'json') {
       return {
         contentType: 'application/json; charset=utf-8',
-        filename: `argus-report-${report.id}.json`,
+        filename: `qawire-report-${report.id}.json`,
         body: JSON.stringify(report, null, 2),
       };
     }
     return {
       contentType: 'text/html; charset=utf-8',
-      filename: `argus-report-${report.id}.html`,
+      filename: `qawire-report-${report.id}.html`,
       body: ReportWriter.generateHtml(reportData),
     };
   }
@@ -568,7 +568,7 @@ export class ReportService {
 
     const safeSlug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || project.id;
     return {
-      filename: `argus-executive-audit-${safeSlug}.html`,
+      filename: `qawire-executive-audit-${safeSlug}.html`,
       body: html,
     };
   }

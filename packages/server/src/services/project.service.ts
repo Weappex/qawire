@@ -1,7 +1,7 @@
 import { db, sqliteClient } from '../db/index.js';
 import { projects } from '../db/schema.js';
 import { eq, desc, like, or, and, count } from 'drizzle-orm';
-import { createId, Project } from '@argus/shared';
+import { createId, Project } from '@qawire/shared';
 import {
   decryptProjectSecrets,
   encryptProjectSecrets,

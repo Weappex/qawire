@@ -13,7 +13,7 @@ function shellEscape(val: string): string {
 }
 
 /**
- * Format an HTTP request / Argus scenario as a ready-to-paste cURL command.
+ * Format an HTTP request / Qawire scenario as a ready-to-paste cURL command.
  */
 export function buildCurlCommand(input: CurlBuildInput): string {
   const method = (input.method || 'GET').toUpperCase();

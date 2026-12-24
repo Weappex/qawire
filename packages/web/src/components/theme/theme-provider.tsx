@@ -7,8 +7,8 @@ export type ThemePreference = 'dark' | 'light' | 'system';
 export type ResolvedTheme = 'dark' | 'light';
 export type AccentTheme = 'mono' | 'cobalt' | 'emerald';
 
-const THEME_STORAGE_KEY = 'argus-theme';
-const ACCENT_STORAGE_KEY = 'argus-accent';
+const THEME_STORAGE_KEY = 'qawire-theme';
+const ACCENT_STORAGE_KEY = 'qawire-accent';
 
 interface ThemeContextValue {
   theme: ThemePreference;
@@ -88,8 +88,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     let storedTheme: string | null = null;
     let storedAccent: string | null = null;
     try {
-      storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-      storedAccent = window.localStorage.getItem(ACCENT_STORAGE_KEY);
+      storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) || window.localStorage.getItem('argus-theme');
+      storedAccent = window.localStorage.getItem(ACCENT_STORAGE_KEY) || window.localStorage.getItem('argus-accent');
     } catch {
       storedTheme = null;
       storedAccent = null;

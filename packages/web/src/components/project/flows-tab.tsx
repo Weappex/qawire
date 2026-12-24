@@ -1,7 +1,7 @@
 'use client';
 
 import { Workflow, Play, CheckCircle2, XCircle, Plus, Sparkles, Pencil, Trash2, User } from 'lucide-react';
-import { formatStatusExpectationInput } from '@argus/shared';
+import { formatStatusExpectationInput } from '@qawire/shared';
 
 export interface FlowsTabProps {
   flows: any[];

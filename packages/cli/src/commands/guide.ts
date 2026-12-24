@@ -15,8 +15,8 @@ export interface GuideCommandOptions {
 }
 
 export async function guideCommand(projectId: string, options: GuideCommandOptions): Promise<void> {
-  const serverUrl = (options.server || process.env.ARGUS_SERVER_URL || 'http://localhost:4700').replace(/\/+$/, '');
-  const apiKey = (process.env.ARGUS_API_KEY || '').trim();
+  const serverUrl = (options.server || process.env.QAWIRE_SERVER_URL || 'http://localhost:4700').replace(/\/+$/, '');
+  const apiKey = (process.env.QAWIRE_API_KEY || '').trim();
   const authHeaders: Record<string, string> = apiKey ? { 'X-API-Key': apiKey } : {};
   const stack = options.stack || 'agnostic';
   const format = options.format || 'html';
@@ -50,7 +50,7 @@ export async function guideCommand(projectId: string, options: GuideCommandOptio
     const content = await expRes.text();
 
     const ext = format === 'markdown' ? 'md' : format;
-    const outPath = path.resolve(options.out || `argus-frontend-guide-${stack}.${ext}`);
+    const outPath = path.resolve(options.out || `qawire-frontend-guide-${stack}.${ext}`);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, content, 'utf-8');
 

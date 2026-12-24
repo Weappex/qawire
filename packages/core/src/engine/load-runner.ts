@@ -7,7 +7,7 @@ import type {
   LoadTelemetryTick,
   LoadThresholds,
   LoadThresholdVerdict,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { LatencyHistogram } from './latency-histogram.js';
 import { interpolateProtocolValue } from './protocol-assertions.js';
 import { WebSocketRunner } from './websocket-runner.js';

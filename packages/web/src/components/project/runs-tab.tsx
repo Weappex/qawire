@@ -16,7 +16,7 @@ import {
   Eye,
   ShieldAlert,
 } from 'lucide-react';
-import { buildReportHierarchy, type ReportControllerGroup } from '@argus/shared';
+import { buildReportHierarchy, type ReportControllerGroup } from '@qawire/shared';
 import { api } from '@/lib/api';
 import { getCategoryBadgeClass, getMethodBadgeClass } from '@/components/ui/badges';
 import {

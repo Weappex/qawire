@@ -4,59 +4,59 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { ARGUS_TOOLS } from './tools.js';
-import { ArgusApiClient } from './client.js';
+import { QAWIRE_TOOLS } from './tools.js';
+import { QawireApiClient } from './client.js';
 
-const client = new ArgusApiClient();
+const client = new QawireApiClient();
 
-const ARGUS_MCP_INSTRUCTIONS = `Argus is an autonomous API Quality & Security Testing Platform with 37 Agent-Native Zero-LLM tools.
-Argus MCP NEVER makes hidden external LLM/AI API calls — YOU (the calling AI Agent) are the intelligence layer with direct access to the codebase, DTOs, and domain rules. Argus handles deterministic scanning, baseline scenario generation, DAG execution, state chaining, assertion evaluation, mechanical Pass 1 self-healing, reporting, and live-grounded frontend blueprinting.
+const QAWIRE_MCP_INSTRUCTIONS = `Qawire is an autonomous API Quality & Security Testing Platform with 37 Agent-Native Zero-LLM tools.
+Qawire MCP NEVER makes hidden external LLM/AI API calls — YOU (the calling AI Agent) are the intelligence layer with direct access to the codebase, DTOs, and domain rules. Qawire handles deterministic scanning, baseline scenario generation, DAG execution, state chaining, assertion evaluation, mechanical Pass 1 self-healing, reporting, and live-grounded frontend blueprinting.
 
 Recommended Agent-Native End-to-End Workflow:
 1. Project Discovery / Setup:
-   - Call argus_list_projects first, or argus_create_project (supports OpenAPI/Swagger URL, local codebase path, Postman, baseUrl, authConfig, headers -> config.customHeaders, variables, personas).
-   - Call argus_update_project anytime to configure role-based personas ([{ key, name, authConfig, customHeaders }]) or default headers.
+   - Call qawire_list_projects first, or qawire_create_project (supports OpenAPI/Swagger URL, local codebase path, Postman, baseUrl, authConfig, headers -> config.customHeaders, variables, personas).
+   - Call qawire_update_project anytime to configure role-based personas ([{ key, name, authConfig, customHeaders }]) or default headers.
 2. Deterministic Scan & Baseline Analysis:
-   - Call argus_scan_api then argus_analyze_api (Zero-LLM deterministic mode; runs in <1s even on 300+ endpoints; use controllerFilter/endpointFilter to scope huge APIs) OR argus_full_pipeline.
-   - Call argus_list_endpoints and argus_get_response_fields(projectId, endpointId) to inspect ground-truth response JSONPaths & $req.* fields.
+   - Call qawire_scan_api then qawire_analyze_api (Zero-LLM deterministic mode; runs in <1s even on 300+ endpoints; use controllerFilter/endpointFilter to scope huge APIs) OR qawire_full_pipeline.
+   - Call qawire_list_endpoints and qawire_get_response_fields(projectId, endpointId) to inspect ground-truth response JSONPaths & $req.* fields.
 3. Agent-Authored Deep Assertions & Bulk Scenarios:
-   - Use YOUR codebase/domain knowledge to author or enrich scenarios directly via argus_batch_upsert_scenarios (up to 200 scenarios per call), argus_add_scenario, or argus_update_scenario:
+   - Use YOUR codebase/domain knowledge to author or enrich scenarios directly via qawire_batch_upsert_scenarios (up to 200 scenarios per call), qawire_add_scenario, or qawire_update_scenario:
      * Flexible HTTP status: expected.statusCode (200), expected.statusCodes ([200, 201]), or expected.statusCodeRange ([400, 499]).
      * Shape / Type checks: expected.fieldTypes = [{ path: "$.data.orderId", expectedType: "string|number|integer|boolean|array|object|uuid|email|iso_date|url|null", nonEmpty?: true, nullable?: false }].
      * Math / Logic expressions (SafeExpressionEvaluator): expected.expressions = [{ expression: "$.data.total == $.data.subtotal + $.data.tax", description: "...", tolerance?: 0.01 }]. Supports $.path, $req.field, {{state:VAR}}, ==, !=, >, >=, <, <=, +, -, *, /, %, &&, ||, contains, startsWith, endsWith, len(), sum(arr,'prop'), abs(), round(), exists(), coalesce().
      * Cross-endpoint persistence checks: expected.businessAssertions = [{ type: "value_equals|exists_in|not_exists_in|count_changed", checkEndpoint: { method, path }, checkPath, expected, description }].
      * Per-scenario persona: request.persona = "<personaKey>".
 4. Multi-Step / Multi-Role Business Flows:
-   - Call argus_create_flow directly with ordered steps, persona, outputCapture (e.g. {"ORDER_ID":"$.data.orderId"}), {{state:ORDER_ID}} chaining, and deep assertions, then execute via argus_run_flow.
+   - Call qawire_create_flow directly with ordered steps, persona, outputCapture (e.g. {"ORDER_ID":"$.data.orderId"}), {{state:ORDER_ID}} chaining, and deep assertions, then execute via qawire_run_flow.
 5. Two-Pass Execution & Self-Healing:
-   - Call argus_run_tests or argus_run_scenario, inspect diagnostics via argus_get_results.
-   - Pass 1 (Mechanical): Call argus_auto_refine (zero LLM calls) to auto-fix missing required fields, uniqueness conflicts, FK state bindings, DAG dependencies, and baseline fieldTypes.
-   - Pass 2 (Agent Smart Refine): Inspect unresolvedClusters & unresolvedFailures returned by argus_auto_refine, read the real backend code/DTOs if needed, and patch the remaining scenarios in bulk via argus_batch_upsert_scenarios.
-   - Fetch reports via argus_get_report or compare regressions via argus_compare_runs.
+   - Call qawire_run_tests or qawire_run_scenario, inspect diagnostics via qawire_get_results.
+   - Pass 1 (Mechanical): Call qawire_auto_refine (zero LLM calls) to auto-fix missing required fields, uniqueness conflicts, FK state bindings, DAG dependencies, and baseline fieldTypes.
+   - Pass 2 (Agent Smart Refine): Inspect unresolvedClusters & unresolvedFailures returned by qawire_auto_refine, read the real backend code/DTOs if needed, and patch the remaining scenarios in bulk via qawire_batch_upsert_scenarios.
+   - Fetch reports via qawire_get_report or compare regressions via qawire_compare_runs.
 6. Post-Test Frontend Implementation Guide:
-   - Call argus_generate_frontend_guide(projectId, targetStack: "nextjs"|"flutter"|"vue"|"agnostic") to deterministically synthesize a live-test-grounded UI blueprint (zero LLM calls), then call argus_get_frontend_guide(projectId, format: "prompt"|"markdown"|"json", screenFilter?) to retrieve actionable instructions.
+   - Call qawire_generate_frontend_guide(projectId, targetStack: "nextjs"|"flutter"|"vue"|"agnostic") to deterministically synthesize a live-test-grounded UI blueprint (zero LLM calls), then call qawire_get_frontend_guide(projectId, format: "prompt"|"markdown"|"json", screenFilter?) to retrieve actionable instructions.
 7. Protocols (WebSocket & gRPC) & High-Concurrency Load Testing:
-   - WebSocket: Call argus_run_websocket_test with ordered steps (send/expect/ping/wait/disconnect, JSONPath assertions & variable capture).
-   - gRPC: Call argus_inspect_grpc_services (.proto or Server Reflection) then argus_run_grpc_test (unary/streaming, status code & payload assertions).
-   - Load/Performance: Call argus_run_load_test (staged_vus or constant_rps with P95/P99/error-rate/RPS budgets) and argus_get_load_run to inspect telemetry.`;
+   - WebSocket: Call qawire_run_websocket_test with ordered steps (send/expect/ping/wait/disconnect, JSONPath assertions & variable capture).
+   - gRPC: Call qawire_inspect_grpc_services (.proto or Server Reflection) then qawire_run_grpc_test (unary/streaming, status code & payload assertions).
+   - Load/Performance: Call qawire_run_load_test (staged_vus or constant_rps with P95/P99/error-rate/RPS budgets) and qawire_get_load_run to inspect telemetry.`;
 
 const server = new Server(
   {
-    name: 'argus-mcp',
+    name: 'qawire-mcp',
     version: '1.1.0',
   },
   {
     capabilities: {
       tools: {},
     },
-    instructions: ARGUS_MCP_INSTRUCTIONS,
+    instructions: QAWIRE_MCP_INSTRUCTIONS,
   }
 );
 
-// 1. List available Argus MCP tools
+// 1. List available Qawire MCP tools
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   return {
-    tools: ARGUS_TOOLS,
+    tools: QAWIRE_TOOLS,
   };
 });
 
@@ -66,7 +66,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   try {
     switch (name) {
-      case 'argus_create_project': {
+      case 'qawire_create_project': {
         const project = await client.createProject(args as any);
         return {
           content: [
@@ -86,7 +86,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_list_projects': {
+      case 'qawire_list_projects': {
         const projects = await client.listProjects();
         return {
           content: [
@@ -113,7 +113,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_get_project': {
+      case 'qawire_get_project': {
         const project = await client.getProject((args as any).projectId);
         return {
           content: [
@@ -125,7 +125,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_update_project': {
+      case 'qawire_update_project': {
         const { projectId, ...updates } = args as any;
         const updated = await client.updateProject(projectId, updates);
         return {
@@ -145,7 +145,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_scan_api': {
+      case 'qawire_scan_api': {
         const result = await client.scanApi((args as any).projectId);
         return {
           content: [
@@ -164,7 +164,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_list_endpoints': {
+      case 'qawire_list_endpoints': {
         const endpoints = await client.getEndpoints((args as any).projectId);
         return {
           content: [
@@ -183,7 +183,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_analyze_api': {
+      case 'qawire_analyze_api': {
         const result = await client.analyzeApi((args as any).projectId, {
           probeLive: (args as any).probeLive ?? false,
           specUrl: (args as any).specUrl,
@@ -213,7 +213,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_run_tests': {
+      case 'qawire_run_tests': {
         const { projectId, categories, endpointFilter, variables, defaultHeaders } = args as any;
         const result = await client.runTests(projectId, {
           categories,
@@ -228,7 +228,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               text: JSON.stringify(
                 {
                   message: result.backgroundContinuing
-                    ? `Large test suite is still executing in the background (runId: ${result.runId}). Call argus_get_results with runId="${result.runId}" to wait for completion and retrieve results.`
+                    ? `Large test suite is still executing in the background (runId: ${result.runId}). Call qawire_get_results with runId="${result.runId}" to wait for completion and retrieve results.`
                     : 'Automated test suite execution completed.',
                   runId: result.runId,
                   reportId: result.reportId,
@@ -254,13 +254,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_auto_refine': {
+      case 'qawire_auto_refine': {
         const { projectId, runId } = args as any;
         const result = await client.autoRefine(projectId, runId);
         const unresolvedCount = result.unresolvedCount || 0;
         const hint =
           unresolvedCount > 0
-            ? ` ${unresolvedCount} unresolved failure(s) remain — inspect unresolvedClusters/unresolvedFailures and patch via argus_batch_upsert_scenarios.`
+            ? ` ${unresolvedCount} unresolved failure(s) remain — inspect unresolvedClusters/unresolvedFailures and patch via qawire_batch_upsert_scenarios.`
             : ' All failures resolved!';
         return {
           content: [
@@ -279,7 +279,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_full_pipeline': {
+      case 'qawire_full_pipeline': {
         const { projectId, probeLive, defaultHeaders } = args as any;
         const result = await client.fullPipeline(projectId, { probeLive, defaultHeaders });
         return {
@@ -289,8 +289,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               text: JSON.stringify(
                 {
                   message: result.backgroundContinuing
-                    ? `Full pipeline test suite is still executing in the background (runId: ${result.runId}). Call argus_get_results with runId="${result.runId}" to wait for completion and retrieve results.`
-                    : 'Full Argus Pipeline (Scan -> Deterministic Analyze -> Test -> Report) completed.',
+                    ? `Full pipeline test suite is still executing in the background (runId: ${result.runId}). Call qawire_get_results with runId="${result.runId}" to wait for completion and retrieve results.`
+                    : 'Full Qawire Pipeline (Scan -> Deterministic Analyze -> Test -> Report) completed.',
                   htmlReportUrl:
                     result.test?.runId || result.runId
                       ? `http://localhost:3000/api/runs/${result.test?.runId || result.runId}/report?format=html`
@@ -305,7 +305,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_get_results': {
+      case 'qawire_get_results': {
         const { runId, status, category, limit = 50 } = args as any;
         const runData = await client.waitForRunCompletion(runId, 45000);
         const runMeta = runData?.run || runData || {};
@@ -373,7 +373,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_get_report': {
+      case 'qawire_get_report': {
         const format = (args as any).format || 'markdown';
         const report = await client.getReport((args as any).runId, format);
         return {
@@ -386,7 +386,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_compare_runs': {
+      case 'qawire_compare_runs': {
         const result = await client.compareRuns(
           (args as any).projectId,
           (args as any).baseRunId,
@@ -402,7 +402,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_send_request': {
+      case 'qawire_send_request': {
         const result = await client.sendRequest(args as any);
         return {
           content: [
@@ -414,7 +414,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_import_blueprint': {
+      case 'qawire_import_blueprint': {
         const result = await client.importBlueprint(
           (args as any).projectId,
           (args as any).blueprint
@@ -425,7 +425,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               type: 'text',
               text: JSON.stringify(
                 {
-                  message: 'Argus Blueprint imported successfully.',
+                  message: 'Qawire Blueprint imported successfully.',
                   data: result,
                 },
                 null,
@@ -436,7 +436,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_list_scenarios': {
+      case 'qawire_list_scenarios': {
         const rawScenarios = await client.listScenarios(
           (args as any).projectId,
           (args as any).category
@@ -478,7 +478,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_add_scenario': {
+      case 'qawire_add_scenario': {
         const result = await client.addScenario(
           (args as any).projectId,
           args as any
@@ -501,7 +501,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_update_scenario': {
+      case 'qawire_update_scenario': {
         const { projectId, scenarioId, ...updates } = args as any;
         const result = await client.updateScenario(projectId, scenarioId, updates);
         return {
@@ -521,7 +521,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_batch_upsert_scenarios': {
+      case 'qawire_batch_upsert_scenarios': {
         const { projectId, scenarios } = args as any;
         const result = await client.batchUpsertScenarios(projectId, scenarios);
         return {
@@ -541,7 +541,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_delete_scenario': {
+      case 'qawire_delete_scenario': {
         const { projectId, scenarioId } = args as any;
         const result = await client.deleteScenario(projectId, scenarioId);
         return {
@@ -554,7 +554,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_run_scenario': {
+      case 'qawire_run_scenario': {
         const { projectId, scenarioId } = args as any;
         const result = await client.runScenario(projectId, scenarioId);
         return {
@@ -567,7 +567,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_get_response_fields': {
+      case 'qawire_get_response_fields': {
         const { projectId, endpointId } = args as any;
         const result = await client.getEndpointResponseFields(projectId, endpointId);
         return {
@@ -580,7 +580,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_list_flows': {
+      case 'qawire_list_flows': {
         const flows = await client.listFlows((args as any).projectId);
         return {
           content: [
@@ -592,7 +592,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_create_flow': {
+      case 'qawire_create_flow': {
         const { projectId, ...payload } = args as any;
         const result = await client.createFlow(projectId, payload);
         return {
@@ -613,7 +613,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_run_flow': {
+      case 'qawire_run_flow': {
         const { projectId, flowId, env } = args as any;
         const result = await client.runFlow(projectId, flowId, env);
         return {
@@ -636,7 +636,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_generate_frontend_guide': {
+      case 'qawire_generate_frontend_guide': {
         const { projectId, runId, targetStack, language, controllerFilter } = args as any;
         const guide = await client.generateFrontendGuide(projectId, {
           runId,
@@ -652,7 +652,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 {
                   message: `Frontend Guide "${guide.id}" generated (${guide.summary.totalScreens} screens, ${guide.summary.verifiedEndpoints} verified, ${guide.summary.blockedEndpoints} blocked).`,
                   guideId: guide.id,
-                  htmlExportUrl: `${process.env.ARGUS_SERVER_URL || 'http://localhost:4700'}/api/projects/${projectId}/frontend-guide/${guide.id}/export?format=html&stack=${guide.targetStack}`,
+                  htmlExportUrl: `${process.env.QAWIRE_SERVER_URL || 'http://localhost:4700'}/api/projects/${projectId}/frontend-guide/${guide.id}/export?format=html&stack=${guide.targetStack}`,
                   summary: guide.summary,
                   blockedEndpoints: guide.blockedEndpoints,
                   navigation: guide.navigation,
@@ -665,7 +665,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_get_frontend_guide': {
+      case 'qawire_get_frontend_guide': {
         const { projectId, guideId, format = 'json', stack, screenFilter } = args as any;
         const result = await client.getFrontendGuide(projectId, { guideId, format, stack });
         if (!result) {
@@ -673,7 +673,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             content: [
               {
                 type: 'text',
-                text: `No frontend guide found for project "${projectId}". Call argus_generate_frontend_guide first.`,
+                text: `No frontend guide found for project "${projectId}". Call qawire_generate_frontend_guide first.`,
               },
             ],
           };
@@ -705,13 +705,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
       }
 
-      case 'argus_discover_protocols': {
+      case 'qawire_discover_protocols': {
         const { projectId, ...rest } = args as any;
         const result = await client.discoverProtocols(projectId, rest);
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_get_protocol_catalog': {
+      case 'qawire_get_protocol_catalog': {
         const { projectId, protocol = 'all', filter } = args as any;
         const catalog = await client.getProtocolCatalog(projectId);
         const q = filter ? String(filter).toLowerCase() : '';
@@ -745,43 +745,43 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         return { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] };
       }
 
-      case 'argus_list_protocol_tests': {
+      case 'qawire_list_protocol_tests': {
         const { projectId, protocol } = args as any;
         const result = await client.listProtocolTests(projectId, protocol);
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_save_protocol_test': {
+      case 'qawire_save_protocol_test': {
         const { projectId, ...rest } = args as any;
         const result = await client.saveProtocolTest(projectId, rest);
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_list_protocol_runs': {
+      case 'qawire_list_protocol_runs': {
         const { projectId, protocol, limit } = args as any;
         const result = await client.listProtocolRuns(projectId, protocol, limit);
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_run_websocket_test': {
+      case 'qawire_run_websocket_test': {
         const { projectId, testId, spec } = args as any;
         const result = await client.runWebSocketTest(projectId, { testId, spec });
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_inspect_grpc_services': {
+      case 'qawire_inspect_grpc_services': {
         const { projectId, ...rest } = args as any;
         const result = await client.inspectGrpcServices(projectId, rest);
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_run_grpc_test': {
+      case 'qawire_run_grpc_test': {
         const { projectId, testId, spec } = args as any;
         const result = await client.runGrpcTest(projectId, { testId, spec });
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_run_load_test': {
+      case 'qawire_run_load_test': {
         const { projectId, profileId, config, thresholds, waitForCompletion } = args as any;
         const result = await client.runLoadTest(projectId, {
           profileId,
@@ -792,7 +792,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 
-      case 'argus_get_load_run': {
+      case 'qawire_get_load_run': {
         const { projectId, runId } = args as any;
         const result = await client.getLoadRun(projectId, runId);
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
@@ -818,10 +818,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error('🔱 Argus MCP Server running on stdio');
+  console.error('🔱 Qawire MCP Server running on stdio');
 }
 
 main().catch((err) => {
-  console.error('Fatal Argus MCP Server error:', err);
+  console.error('Fatal Qawire MCP Server error:', err);
   process.exit(1);
 });

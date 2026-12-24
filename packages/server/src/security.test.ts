@@ -6,12 +6,12 @@ import fs from 'node:fs';
 
 const tempDbPath = path.join(
   os.tmpdir(),
-  `argus-security-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`
+  `qawire-security-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`
 );
 process.env.DATABASE_PATH = tempDbPath;
 process.env.NODE_ENV = 'test';
 
-describe('Argus P0 Security Controls', () => {
+describe('Qawire P0 Security Controls', () => {
   let app: FastifyInstance;
   let dbModule: typeof import('./db/index.js');
   let schemaModule: typeof import('./db/schema.js');
@@ -19,13 +19,13 @@ describe('Argus P0 Security Controls', () => {
 
   const savedEnv: Record<string, string | undefined> = {};
   const trackedVars = [
-    'ARGUS_API_KEY',
-    'ARGUS_SECRET_KEY',
-    'ARGUS_BLOCK_PRIVATE_NETWORKS',
-    'ARGUS_WORKSPACE_ROOTS',
+    'QAWIRE_API_KEY',
+    'QAWIRE_SECRET_KEY',
+    'QAWIRE_BLOCK_PRIVATE_NETWORKS',
+    'QAWIRE_WORKSPACE_ROOTS',
     'CORS_ORIGINS',
     'NODE_ENV',
-    'ARGUS_ALLOW_UNAUTHENTICATED',
+    'QAWIRE_ALLOW_UNAUTHENTICATED',
   ];
 
   beforeAll(async () => {
@@ -56,8 +56,8 @@ describe('Argus P0 Security Controls', () => {
     }
   });
 
-  it('enforces ARGUS_API_KEY on protected routes while keeping /api/health public', async () => {
-    process.env.ARGUS_API_KEY = 'super-secret-argus-key';
+  it('enforces QAWIRE_API_KEY on protected routes while keeping /api/health public', async () => {
+    process.env.QAWIRE_API_KEY = 'super-secret-qawire-key';
 
     const healthRes = await app.inject({ method: 'GET', url: '/api/health' });
     expect(healthRes.statusCode).toBe(200);
@@ -75,25 +75,25 @@ describe('Argus P0 Security Controls', () => {
     const okHeaderRes = await app.inject({
       method: 'GET',
       url: '/api/projects',
-      headers: { 'x-api-key': 'super-secret-argus-key' },
+      headers: { 'x-api-key': 'super-secret-qawire-key' },
     });
     expect(okHeaderRes.statusCode).toBe(200);
 
     const okBearerRes = await app.inject({
       method: 'GET',
       url: '/api/projects',
-      headers: { authorization: 'Bearer super-secret-argus-key' },
+      headers: { authorization: 'Bearer super-secret-qawire-key' },
     });
     expect(okBearerRes.statusCode).toBe(200);
   });
 
-  it('fails fast on startup in production when ARGUS_API_KEY is missing', async () => {
+  it('fails fast on startup in production when QAWIRE_API_KEY is missing', async () => {
     process.env.NODE_ENV = 'production';
-    delete process.env.ARGUS_API_KEY;
-    delete process.env.ARGUS_ALLOW_UNAUTHENTICATED;
+    delete process.env.QAWIRE_API_KEY;
+    delete process.env.QAWIRE_ALLOW_UNAUTHENTICATED;
 
     const { assertProductionAuthConfig } = await import('./services/auth.js');
-    expect(() => assertProductionAuthConfig()).toThrow(/ARGUS_API_KEY/);
+    expect(() => assertProductionAuthConfig()).toThrow(/QAWIRE_API_KEY/);
   });
 
   it('restricts CORS to configured allowlist origins', async () => {
@@ -120,7 +120,7 @@ describe('Argus P0 Security Controls', () => {
     });
     expect(metaRes.statusCode).toBe(403);
 
-    process.env.ARGUS_BLOCK_PRIVATE_NETWORKS = 'true';
+    process.env.QAWIRE_BLOCK_PRIVATE_NETWORKS = 'true';
     const localRes = await app.inject({
       method: 'POST',
       url: '/api/manual/send',
@@ -129,8 +129,8 @@ describe('Argus P0 Security Controls', () => {
     expect(localRes.statusCode).toBe(403);
   });
 
-  it('enforces ARGUS_WORKSPACE_ROOTS for code-scan projects', async () => {
-    process.env.ARGUS_WORKSPACE_ROOTS = os.tmpdir();
+  it('enforces QAWIRE_WORKSPACE_ROOTS for code-scan projects', async () => {
+    process.env.QAWIRE_WORKSPACE_ROOTS = os.tmpdir();
 
     const blockedRes = await app.inject({
       method: 'POST',
@@ -145,8 +145,8 @@ describe('Argus P0 Security Controls', () => {
     expect(blockedRes.statusCode).toBe(403);
   });
 
-  it('encrypts secrets at rest with AES-256-GCM when ARGUS_SECRET_KEY is set', async () => {
-    process.env.ARGUS_SECRET_KEY = 'test-master-encryption-key-32bytes';
+  it('encrypts secrets at rest with AES-256-GCM when QAWIRE_SECRET_KEY is set', async () => {
+    process.env.QAWIRE_SECRET_KEY = 'test-master-encryption-key-32bytes';
 
     const createRes = await app.inject({
       method: 'POST',

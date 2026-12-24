@@ -1,8 +1,8 @@
-export const ARGUS_TOOLS = [
+export const QAWIRE_TOOLS = [
   {
-    name: 'argus_create_project',
+    name: 'qawire_create_project',
     description:
-      'Create a new Argus API testing project from a base URL, OpenAPI/Swagger spec URL, local codebase path, or Postman collection, including optional authConfig, headers, and state variables (e.g. __tenant__).',
+      'Create a new Qawire API testing project from a base URL, OpenAPI/Swagger spec URL, local codebase path, or Postman collection, including optional authConfig, headers, and state variables (e.g. __tenant__).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -58,37 +58,37 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_list_projects',
-    description: 'List all existing projects in Argus with their endpoints count, scenarios count, and latest health score',
+    name: 'qawire_list_projects',
+    description: 'List all existing projects in Qawire with their endpoints count, scenarios count, and latest health score',
     inputSchema: {
       type: 'object',
       properties: {},
     },
   },
   {
-    name: 'argus_get_project',
-    description: 'Get full configuration, auth settings, variables, and health status for a specific Argus project',
+    name: 'qawire_get_project',
+    description: 'Get full configuration, auth settings, variables, and health status for a specific Qawire project',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
       },
       required: ['projectId'],
     },
   },
   {
-    name: 'argus_update_project',
+    name: 'qawire_update_project',
     description:
-      'Update an existing Argus project (baseUrl, sourceType, sourceValue, authConfig, default headers, or state variables like __tenant__)',
+      'Update an existing Qawire project (baseUrl, sourceType, sourceValue, authConfig, default headers, or state variables like __tenant__)',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         name: { type: 'string', description: 'Updated project name' },
         baseUrl: { type: 'string', description: 'Updated target API base URL' },
@@ -129,7 +129,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_scan_api',
+    name: 'qawire_scan_api',
     description:
       'Discover and map REST endpoints/fields (OpenAPI/codebase/URL) AND auto-discover gRPC services (.proto / live Reflection) and WebSocket/SignalR hubs',
     inputSchema: {
@@ -137,14 +137,14 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
       },
       required: ['projectId'],
     },
   },
   {
-    name: 'argus_list_endpoints',
+    name: 'qawire_list_endpoints',
     description:
       'List all discovered endpoints and their fields for a project, organized by Precedence-Ordered Controller categories',
     inputSchema: {
@@ -152,14 +152,14 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
       },
       required: ['projectId'],
     },
   },
   {
-    name: 'argus_analyze_api',
+    name: 'qawire_analyze_api',
     description:
       'Run fast deterministic Zero-LLM analysis to cluster endpoints, discover business flows, wire dynamic entity IDs ({{$uuid}} & {{state:ENTITY_<X>_ID}}), and build DAG-ordered baseline test scenarios in <1s (even for 300+ endpoints). Use controllerFilter or endpointFilter to scope large APIs.',
     inputSchema: {
@@ -167,7 +167,7 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         specUrl: {
           type: 'string',
@@ -195,7 +195,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_run_tests',
+    name: 'qawire_run_tests',
     description:
       'Execute automated test scenarios against the target live API in DAG dependency order, compute health score, and persist a Precedence-Ordered Controller -> Endpoint -> Operations report',
     inputSchema: {
@@ -203,7 +203,7 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         categories: {
           type: 'array',
@@ -230,15 +230,15 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_auto_refine',
+    name: 'qawire_auto_refine',
     description:
-      'Run deterministic Pass 1 mechanical self-healing (RefineAgent, zero LLM calls) on failed scenarios from the latest (or specified) run. Automatically patches missing required fields, uniqueness conflicts, foreign-key state bindings ({{state:ENTITY_<X>_ID}}), DAG dependsOn ordering, and baseline fieldTypes, and returns grouped unresolvedClusters + unresolvedFailures so the calling Agent can fix complex domain/business failures via argus_batch_upsert_scenarios.',
+      'Run deterministic Pass 1 mechanical self-healing (RefineAgent, zero LLM calls) on failed scenarios from the latest (or specified) run. Automatically patches missing required fields, uniqueness conflicts, foreign-key state bindings ({{state:ENTITY_<X>_ID}}), DAG dependsOn ordering, and baseline fieldTypes, and returns grouped unresolvedClusters + unresolvedFailures so the calling Agent can fix complex domain/business failures via qawire_batch_upsert_scenarios.',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         runId: {
           type: 'string',
@@ -249,15 +249,15 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_full_pipeline',
+    name: 'qawire_full_pipeline',
     description:
-      'Execute the complete end-to-end Argus pipeline (1. Scan API -> 2. Fast Zero-LLM Deterministic Analyze -> 3. Execute Live Tests -> 4. Persist Report) in a single call',
+      'Execute the complete end-to-end Qawire pipeline (1. Scan API -> 2. Fast Zero-LLM Deterministic Analyze -> 3. Execute Live Tests -> 4. Persist Report) in a single call',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         probeLive: {
           type: 'boolean',
@@ -272,7 +272,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_get_results',
+    name: 'qawire_get_results',
     description:
       'Get execution results, status codes, request/response payloads, and assertion logs for a test run (supports filtering by status="failed"|"passed" and category to focus on failures)',
     inputSchema: {
@@ -280,7 +280,7 @@ export const ARGUS_TOOLS = [
       properties: {
         runId: {
           type: 'string',
-          description: 'Argus Test Run ID (e.g. run_pBcHZlHbJq)',
+          description: 'Qawire Test Run ID (e.g. run_pBcHZlHbJq)',
         },
         status: {
           type: 'string',
@@ -300,7 +300,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_get_report',
+    name: 'qawire_get_report',
     description:
       'Retrieve a generated Precedence-Ordered (Controller -> Endpoint -> Operations) test report in Markdown, HTML, JSON, or JUnit XML format',
     inputSchema: {
@@ -308,7 +308,7 @@ export const ARGUS_TOOLS = [
       properties: {
         runId: {
           type: 'string',
-          description: 'Argus Test Run ID',
+          description: 'Qawire Test Run ID',
         },
         format: {
           type: 'string',
@@ -320,7 +320,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_compare_runs',
+    name: 'qawire_compare_runs',
     description:
       'Compare two test runs to detect regressions (passed->failed), fixes (failed->passed), contract drift, and latency degradation',
     inputSchema: {
@@ -328,7 +328,7 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         baseRunId: {
           type: 'string',
@@ -343,8 +343,8 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_send_request',
-    description: 'Send an ad-hoc manual HTTP request through Argus proxy',
+    name: 'qawire_send_request',
+    description: 'Send an ad-hoc manual HTTP request through Qawire proxy',
     inputSchema: {
       type: 'object',
       properties: {
@@ -369,33 +369,33 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_import_blueprint',
+    name: 'qawire_import_blueprint',
     description:
-      'Import an Argus Blueprint (endpoints, fields, validations, and initial scenarios) directly extracted from codebase analysis',
+      'Import an Qawire Blueprint (endpoints, fields, validations, and initial scenarios) directly extracted from codebase analysis',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         blueprint: {
           type: 'object',
-          description: 'Argus Blueprint object containing endpoints and optional scenarios',
+          description: 'Qawire Blueprint object containing endpoints and optional scenarios',
         },
       },
       required: ['projectId', 'blueprint'],
     },
   },
   {
-    name: 'argus_list_scenarios',
+    name: 'qawire_list_scenarios',
     description: 'List test scenarios configured for a project (with optional category filter and payload/dependency details)',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         category: {
           type: 'string',
@@ -406,14 +406,14 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_add_scenario',
+    name: 'qawire_add_scenario',
     description: 'Add a custom scenario to a project',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         name: {
           type: 'string',
@@ -459,7 +459,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_update_scenario',
+    name: 'qawire_update_scenario',
     description:
       'Update/improve an existing test scenario (modify request body/path/headers, expected status codes, DAG dependsOn, producesState/requiresState, or enabled flag)',
     inputSchema: {
@@ -467,7 +467,7 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         scenarioId: {
           type: 'string',
@@ -498,15 +498,15 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_batch_upsert_scenarios',
+    name: 'qawire_batch_upsert_scenarios',
     description:
-      'Bulk create or update up to 200 test scenarios in a single call. Ideal for Agent-driven scenario generation with deep assertions (statusCodes, fieldTypes, expressions, businessAssertions) and Pass 2 smart refinement after argus_auto_refine.',
+      'Bulk create or update up to 200 test scenarios in a single call. Ideal for Agent-driven scenario generation with deep assertions (statusCodes, fieldTypes, expressions, businessAssertions) and Pass 2 smart refinement after qawire_auto_refine.',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         scenarios: {
           type: 'array',
@@ -515,7 +515,7 @@ export const ARGUS_TOOLS = [
             properties: {
               scenarioId: { type: 'string', description: 'Existing Scenario ID to update (omit to create new)' },
               id: { type: 'string', description: 'Alias for scenarioId' },
-              endpointId: { type: 'string', description: 'Optional Argus Endpoint ID' },
+              endpointId: { type: 'string', description: 'Optional Qawire Endpoint ID' },
               endpointPath: { type: 'string', description: 'Endpoint path (used to match endpoint when creating)' },
               method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'], description: 'HTTP method' },
               name: { type: 'string', description: 'Scenario title (required when creating new scenario)' },
@@ -538,14 +538,14 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_delete_scenario',
+    name: 'qawire_delete_scenario',
     description: 'Delete a test scenario from a project',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         scenarioId: {
           type: 'string',
@@ -556,7 +556,7 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_run_scenario',
+    name: 'qawire_run_scenario',
     description:
       'Execute a single test scenario independently against the live API and persist any captured state variables (e.g. AUTH_TOKEN, ENTITY_<X>_ID) to the project',
     inputSchema: {
@@ -564,7 +564,7 @@ export const ARGUS_TOOLS = [
       properties: {
         projectId: {
           type: 'string',
-          description: 'Argus Project ID',
+          description: 'Qawire Project ID',
         },
         scenarioId: {
           type: 'string',
@@ -575,37 +575,37 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_get_response_fields',
+    name: 'qawire_get_response_fields',
     description:
       'Deterministically discover ground-truth response & request ($req.*) JSONPath fields for an endpoint from live observed 2xx responses and Swagger/OpenAPI responseSchema (zero LLM calls)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
-        endpointId: { type: 'string', description: 'Argus Endpoint ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        endpointId: { type: 'string', description: 'Qawire Endpoint ID' },
       },
       required: ['projectId', 'endpointId'],
     },
   },
   {
-    name: 'argus_list_flows',
+    name: 'qawire_list_flows',
     description: 'List multi-step Business Flows configured for a project (with steps, personas, outputCapture, and assertions)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
       },
       required: ['projectId'],
     },
   },
   {
-    name: 'argus_create_flow',
+    name: 'qawire_create_flow',
     description:
       'Create a multi-step / multi-persona Business Flow with ordered steps, state chaining (outputCapture + {{state:VAR}}), payloads, and deep assertions (statusCodes, fieldTypes, expressions)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         name: { type: 'string', description: 'Flow title' },
         description: { type: 'string', description: 'Flow description' },
         domain: { type: 'string', description: 'Optional domain tag (ecommerce, fintech, custom...)' },
@@ -620,12 +620,12 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_run_flow',
+    name: 'qawire_run_flow',
     description: 'Execute a Business Flow end-to-end with isolated per-persona auth and state chaining, returning runId, report URL, and health score',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         flowId: { type: 'string', description: 'Business Flow ID' },
         env: { type: 'string', description: 'Optional environment profile name (e.g. staging)' },
       },
@@ -633,13 +633,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_generate_frontend_guide',
+    name: 'qawire_generate_frontend_guide',
     description:
       'Deterministically generate a Post-Test Frontend Implementation Blueprint grounded 100% in live test results (screens, UI bindings with verified JSONPaths, buttons/actions matrix, forms with probed validations & FK lookups, persona permissions, blocked backend API warnings, and stack-specific code snippets; zero LLM calls)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         runId: { type: 'string', description: 'Optional Test Run ID (defaults to latest completed run)' },
         targetStack: {
           type: 'string',
@@ -661,13 +661,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_get_frontend_guide',
+    name: 'qawire_get_frontend_guide',
     description:
       'Retrieve a persisted Frontend Implementation Guide in JSON, Markdown, or copyable AI Coding Prompt format (supports screenFilter to keep agent context lean)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         guideId: { type: 'string', description: 'Optional Guide ID (defaults to latest generated guide)' },
         format: {
           type: 'string',
@@ -688,13 +688,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_discover_protocols',
+    name: 'qawire_discover_protocols',
     description:
       'Scan a local codebase directory (MapHub / SignalR Hubs / NestJS gateways / FastAPI websockets / .proto files), an inline Hub code snippet, and/or live gRPC Reflection (v1 with v1alpha fallback) and persist the discovered schemas into the project catalog',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         codebasePath: { type: 'string', description: 'Optional local directory path to scan for Hubs & .proto files' },
         hubSourceCode: { type: 'string', description: 'Optional inline SignalR/WS Hub source snippet to parse' },
         probeGrpcReflection: { type: 'boolean', description: 'Probe live gRPC Reflection if target/baseUrl available (default: true)' },
@@ -706,13 +706,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_get_protocol_catalog',
+    name: 'qawire_get_protocol_catalog',
     description:
       'Retrieve the persisted gRPC Service/RPC tree and WebSocket/SignalR Hub/Method tree for a project (Zero-LLM; avoids re-probing Reflection on every turn)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         protocol: {
           type: 'string',
           enum: ['all', 'grpc', 'websocket'],
@@ -727,12 +727,12 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_list_protocol_tests',
+    name: 'qawire_list_protocol_tests',
     description: 'List saved WebSocket/SignalR and gRPC protocol test specs for a project',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         protocol: {
           type: 'string',
           enum: ['websocket', 'grpc'],
@@ -743,13 +743,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_save_protocol_test',
+    name: 'qawire_save_protocol_test',
     description:
-      'Create or update a saved WebSocket/SignalR or gRPC test spec in Argus (including full SignalR framing, headers/metadata, and JSONPath/expression assertions)',
+      'Create or update a saved WebSocket/SignalR or gRPC test spec in Qawire (including full SignalR framing, headers/metadata, and JSONPath/expression assertions)',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         testId: { type: 'string', description: 'If provided, updates this existing test (ws_* or grpc_*)' },
         protocol: { type: 'string', enum: ['websocket', 'grpc'], description: 'Required when creating a new test' },
         name: { type: 'string', description: 'Test name (e.g. "ChatHub JoinSession")' },
@@ -761,12 +761,12 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_list_protocol_runs',
+    name: 'qawire_list_protocol_runs',
     description: 'List recent WebSocket/SignalR and gRPC protocol execution runs and pass/fail summaries',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         protocol: {
           type: 'string',
           enum: ['websocket', 'grpc'],
@@ -778,13 +778,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_run_websocket_test',
+    name: 'qawire_run_websocket_test',
     description:
       'Execute a scripted WebSocket or ASP.NET Core SignalR (framing="signalr" with \\x1E delimiter) test session (connect, headers/subprotocols, send, expect with JSONPath/expression assertions & variable capture, ping, wait, disconnect) and persist the frame timeline',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         testId: { type: 'string', description: 'Saved WebSocket protocol test ID (ws_*)' },
         spec: {
           type: 'object',
@@ -796,13 +796,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_inspect_grpc_services',
+    name: 'qawire_inspect_grpc_services',
     description:
       'Discover gRPC services, methods, call patterns (unary/server_stream/client_stream/bidi_stream), and sample request payloads from inline .proto content, local protoPath, or live gRPC Server Reflection (v1 with automatic v1alpha fallback) and persist the service tree into project catalog',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         protoContent: { type: 'string', description: 'Inline .proto schema text (<=512KB)' },
         protoPath: { type: 'string', description: 'Local filesystem path to .proto file' },
         target: { type: 'string', description: 'gRPC host:port when useReflection=true' },
@@ -815,13 +815,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_run_grpc_test',
+    name: 'qawire_run_grpc_test',
     description:
       'Invoke a gRPC service method (unary, server_stream, client_stream, or bidi_stream) using .proto or Server Reflection (v1/v1alpha) and assert gRPC status code, metadata, and response payload JSONPaths/expressions',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         testId: { type: 'string', description: 'Saved gRPC protocol test ID (grpc_*)' },
         spec: {
           type: 'object',
@@ -833,13 +833,13 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_run_load_test',
+    name: 'qawire_run_load_test',
     description:
       'Launch a high-concurrency Load/Performance test (staged_vus or constant_rps) with O(1) latency histogram (P50/P90/P95/P99) and pass/fail threshold budgets. Returns runId immediately or waits up to 45s when waitForCompletion=true.',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         profileId: { type: 'string', description: 'Saved Load Profile ID (lprof_*)' },
         config: {
           type: 'object',
@@ -859,12 +859,12 @@ export const ARGUS_TOOLS = [
     },
   },
   {
-    name: 'argus_get_load_run',
+    name: 'qawire_get_load_run',
     description: 'Fetch a Load Test Run status, P50/P90/P95/P99 latency summary, threshold verdicts, status codes, and 1Hz timeseries ticks',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Argus Project ID' },
+        projectId: { type: 'string', description: 'Qawire Project ID' },
         runId: { type: 'string', description: 'Load Run ID (lrun_*)' },
       },
       required: ['projectId', 'runId'],

@@ -1,4 +1,4 @@
-import { BlueprintEndpoint, BlueprintValidationRule, createId } from '@argus/shared';
+import { BlueprintEndpoint, BlueprintValidationRule, createId } from '@qawire/shared';
 import { DataAgent } from './data-agent.js';
 
 export interface ProbedValidationResult {
@@ -47,7 +47,7 @@ export class AnalyzerAgent {
       try {
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
-          'User-Agent': 'Argus-Validation-Probe/1.0',
+          'User-Agent': 'Qawire-Validation-Probe/1.0',
         };
         if (authHeader) headers['Authorization'] = authHeader;
 

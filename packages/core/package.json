@@ -1,5 +1,5 @@
 {
-  "name": "@argus/core",
+  "name": "@qawire/core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@argus/shared": "workspace:*",
+    "@qawire/shared": "workspace:*",
     "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1",
     "nanoid": "^5.1.0",

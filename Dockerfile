@@ -20,15 +20,15 @@ RUN pnpm build
 FROM node:22-alpine AS runner
 WORKDIR /app
 
-LABEL org.opencontainers.image.source="https://github.com/Weappex/argus" \
+LABEL org.opencontainers.image.source="https://github.com/Weappex/qawire" \
       org.opencontainers.image.description="Local-first REST, gRPC, WebSocket/SignalR & Load Testing platform with 37 Zero-LLM MCP tools" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4700 \
-    DATABASE_PATH=/app/data/argus.db \
-    ARGUS_ALLOW_UNAUTHENTICATED=true \
+    DATABASE_PATH=/app/data/qawire.db \
+    QAWIRE_ALLOW_UNAUTHENTICATED=true \
     ENABLE_SAMPLE_STORE=true
 RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
 
@@ -56,4 +56,4 @@ EXPOSE 4700 3005
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:4700/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["sh", "-c", "node packages/server/dist/index.js & SERVER_PID=$!; pnpm --filter @argus/web start & WEB_PID=$!; trap 'kill -TERM $SERVER_PID $WEB_PID 2>/dev/null || true' INT TERM; wait $SERVER_PID $WEB_PID"]
+CMD ["sh", "-c", "node packages/server/dist/index.js & SERVER_PID=$!; pnpm --filter @qawire/web start & WEB_PID=$!; trap 'kill -TERM $SERVER_PID $WEB_PID 2>/dev/null || true' INT TERM; wait $SERVER_PID $WEB_PID"]

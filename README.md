@@ -1,4 +1,4 @@
-# Argus — Local-First REST, gRPC, WebSocket/SignalR & Load Testing Platform
+# Qawire — Local-First REST, gRPC, WebSocket/SignalR & Load Testing Platform
 
 > **One local-first workbench for contract discovery, stateful multi-persona security testing, gRPC (`v1`/`v1alpha`), WebSocket/SignalR (`0x1E`), high-concurrency load benchmarks, post-test frontend integration guides, and 37 Zero-LLM MCP tools for AI coding agents.**
 
@@ -13,17 +13,17 @@
 
 ## Screenshots
 
-| Dark Nebula Dashboard | Porcelain Precision Light Theme |
+| Dark Carbon Dashboard | Porcelain Light Theme |
 | :---: | :---: |
-| ![Argus Dark Dashboard](./docs/assets/dashboard-dark.png) | ![Argus Light Dashboard](./docs/assets/dashboard-light.png) |
+| ![Qawire Dark Dashboard](./docs/assets/dashboard-dark.png) | ![Qawire Light Dashboard](./docs/assets/dashboard-light.png) |
 
 | WebSocket & SignalR Hub Tree Studio | Real-Time Load Testing & SLA Gates |
 | :---: | :---: |
-| ![Argus Protocols Studio](./docs/assets/protocols-studio.png) | ![Argus Load Testing Studio](./docs/assets/load-testing.png) |
+| ![Qawire Protocols Studio](./docs/assets/protocols-studio.png) | ![Qawire Load Testing Studio](./docs/assets/load-testing.png) |
 
 ---
 
-## Why Argus?
+## Why Qawire?
 
 Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool, custom scripts for SignalR/WebSockets, and a CLI load generator — and none of them expose a clean MCP surface for coding agents or generate a frontend integration guide from live responses.
 
@@ -39,7 +39,7 @@ Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool,
 
 ## Honest Comparison
 
-| Capability | Argus (Open-Core) | Postman | Bruno | k6 |
+| Capability | Qawire (Open-Core) | Postman | Bruno | k6 |
 | :--- | :---: | :---: | :---: | :---: |
 | 100% Local-First (No Cloud Sync Required) | Yes (SQLite) | Cloud-first | Yes (Git files) | CLI |
 | REST + OpenAPI / Postman / GraphQL | Yes | Yes | Yes | Scripted |
@@ -51,7 +51,7 @@ Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool,
 | Zero-LLM MCP Server for AI Agents | **37 tools** | Limited | No | No |
 | Print-Ready Executive Audit Report | Pro / Trial | No | No | External |
 
-*Note: If you only need distributed cloud load generation across dozens of regions, k6 is purpose-built for that. Argus shines when one team wants functional QA, security, gRPC, SignalR, local load testing, and AI-agent tooling in one self-hosted platform.*
+*Note: If you only need distributed cloud load generation across dozens of regions, k6 is purpose-built for that. Qawire shines when one team wants functional QA, security, gRPC, SignalR, local load testing, and AI-agent tooling in one self-hosted platform.*
 
 ---
 
@@ -61,27 +61,33 @@ Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool,
 
 Native multi-arch image (`linux/amd64` + `linux/arm64` for Apple Silicon Macs):
 
+**Linux / macOS:**
 ```bash
-docker run -d --name argus \
+docker run -d --name qawire \
   -p 3005:3005 -p 4700:4700 \
-  -v argus-data:/app/data \
+  -v qawire-data:/app/data \
   --add-host=host.docker.internal:host-gateway \
-  ghcr.io/weappex/argus:latest
+  ghcr.io/weappex/qawire:latest
+```
+
+**Windows (PowerShell — 1 line):**
+```powershell
+docker run -d --name qawire -p 3005:3005 -p 4700:4700 -v qawire-data:/app/data --add-host=host.docker.internal:host-gateway ghcr.io/weappex/qawire:latest; Start-Process http://localhost:3005
 ```
 
 Open **`http://localhost:3005`** (API runs on **`http://localhost:4700`**) and click **`Launch Live Demo`** on the dashboard to seed and scan the built-in interactive e-commerce sandbox in one click.
 
-*(To test an API running on your host machine from inside Docker, target `http://host.docker.internal:<port>` instead of `localhost`. Download compose files & CI templates from [GitHub Releases](https://github.com/Weappex/argus/releases). For production/team servers, pass `-e ARGUS_ALLOW_UNAUTHENTICATED=false -e ARGUS_API_KEY=<strong-key> -e ARGUS_SECRET_KEY=<strong-secret>`.)*
+*(To test an API running on your host machine from inside Docker, target `http://host.docker.internal:<port>` instead of `localhost`. Download compose files & CI templates from [GitHub Releases](https://github.com/Weappex/qawire/releases). For production/team servers, pass `-e QAWIRE_ALLOW_UNAUTHENTICATED=false -e QAWIRE_API_KEY=<strong-key> -e QAWIRE_SECRET_KEY=<strong-secret>`.)*
 
 ### Option B: Docker Compose (Standalone, No Build Required)
 
-Download `docker-compose.yml` from [GitHub Releases](https://github.com/Weappex/argus/releases) (or use the one in this repo) and run:
+Download `docker-compose.yml` from [GitHub Releases](https://github.com/Weappex/qawire/releases) (or use the one in this repo) and run:
 
 ```bash
 docker compose up -d
 ```
 
-This pulls `ghcr.io/weappex/argus:latest` directly with `extra_hosts` preconfigured for `host.docker.internal`. *(To build from source instead, uncomment `build: .` in `docker-compose.yml` and run `docker compose up --build -d`.)*
+This pulls `ghcr.io/weappex/qawire:latest` directly with `extra_hosts` preconfigured for `host.docker.internal`. *(To build from source instead, uncomment `build: .` in `docker-compose.yml` and run `docker compose up --build -d`.)*
 
 - **Web UI:** `http://localhost:3005`
 - **API Server:** `http://localhost:4700`
@@ -90,51 +96,51 @@ This pulls `ghcr.io/weappex/argus:latest` directly with `extra_hosts` preconfigu
 ### Option C: Local Stack (Node 22+ & pnpm)
 
 ```bash
-git clone https://github.com/Weappex/argus.git argus
-cd argus
+git clone https://github.com/Weappex/qawire.git qawire
+cd qawire
 pnpm install
 cp .env.example .env
 pnpm build
-pnpm argus serve
+pnpm qawire serve
 ```
 
-*(For hot-reload development, run `pnpm dev` instead of `pnpm argus serve`.)*
+*(For hot-reload development, run `pnpm dev` instead of `pnpm qawire serve`.)*
 
 ---
 
 ## CLI Reference
 
 ```bash
-# Scaffold .argus/config.json with {{env:...}} secret templates
-pnpm argus init --base-url http://127.0.0.1:5000 --source http://127.0.0.1:5000/swagger/v1/swagger.json
+# Scaffold .qawire/config.json with {{env:...}} secret templates
+pnpm qawire init --base-url http://127.0.0.1:5000 --source http://127.0.0.1:5000/swagger/v1/swagger.json
 
 # Discover endpoints from OpenAPI, Postman, GraphQL, or local source directory
-pnpm argus scan ./path/to/backend --type code --save blueprint.json
+pnpm qawire scan ./path/to/backend --type code --save blueprint.json
 
 # Run full REST suite with auth, auto-refine, report export & CI health gate
-pnpm argus test \
-  --config .argus/config.json \
-  --auth-token "{{env:ARGUS_AUTH_TOKEN}}" \
+pnpm qawire test \
+  --config .qawire/config.json \
+  --auth-token "{{env:QAWIRE_AUTH_TOKEN}}" \
   -H "X-Tenant-Id: default" \
   --auto-refine \
   --fail-under 85 \
   --report html \
-  --save-report argus-report.html
+  --save-report qawire-report.html
 
 # WebSocket / SignalR smoke test
-pnpm argus ws wss://localhost:7265/hubs/chat --spec ws-test.json --timeout 10000
+pnpm qawire ws wss://localhost:7265/hubs/chat --spec ws-test.json --timeout 10000
 
 # gRPC reflection inspection & unary invocation
-pnpm argus grpc 127.0.0.1:50051 --reflect --list
-pnpm argus grpc 127.0.0.1:50051 pkg.Service/Method --reflect -d '{"page":1}'
+pnpm qawire grpc 127.0.0.1:50051 --reflect --list
+pnpm qawire grpc 127.0.0.1:50051 pkg.Service/Method --reflect -d '{"page":1}'
 
 # High-concurrency HTTP load test with SLA threshold gates
-pnpm argus load http://127.0.0.1:5000/api/items \
+pnpm qawire load http://127.0.0.1:5000/api/items \
   --vus 25 --duration 30 --ramp-up 5 \
   --p95-max 500 --max-error-rate 1
 
 # Generate a post-test Frontend Implementation Guide
-pnpm argus guide <projectId> --stack nextjs --format html --lang bilingual -o guide.html
+pnpm qawire guide <projectId> --stack nextjs --format html --lang bilingual -o guide.html
 ```
 
 Ready-to-copy CI/CD pipelines:
@@ -145,18 +151,18 @@ Ready-to-copy CI/CD pipelines:
 
 ## MCP Server (37 Zero-LLM Tools)
 
-Register Argus MCP in your AI client (`mcp_config.json`, `.mcp.json`, Claude Desktop, Cursor, or Antigravity):
+Register Qawire MCP in your AI client (`mcp_config.json`, `.mcp.json`, Claude Desktop, Cursor, or Antigravity):
 
 ### Option 1: Docker (No Clone Required)
 
-If the `argus` container is already running (via Option A or Option B above), no `ARGUS_API_KEY` or extra env vars are needed for local use:
+If the `qawire` container is already running (via Option A or Option B above), no `QAWIRE_API_KEY` or extra env vars are needed for local use:
 
 ```json
 {
   "mcpServers": {
-    "argus": {
+    "qawire": {
       "command": "docker",
-      "args": ["exec", "-i", "argus", "node", "packages/mcp/dist/index.js"]
+      "args": ["exec", "-i", "qawire", "node", "packages/mcp/dist/index.js"]
     }
   }
 }
@@ -164,34 +170,34 @@ If the `argus` container is already running (via Option A or Option B above), no
 
 ### Option 2: Local Node Build
 
-Build `@argus/mcp` via `pnpm build`, then point your AI client to `packages/mcp/dist/index.js`:
+Build `@qawire/mcp` via `pnpm build`, then point your AI client to `packages/mcp/dist/index.js`:
 
 ```json
 {
   "mcpServers": {
-    "argus-mcp": {
+    "qawire-mcp": {
       "command": "node",
-      "args": ["/path/to/argus/packages/mcp/dist/index.js"],
+      "args": ["/path/to/qawire/packages/mcp/dist/index.js"],
       "env": {
-        "ARGUS_SERVER_URL": "http://127.0.0.1:4700"
+        "QAWIRE_SERVER_URL": "http://127.0.0.1:4700"
       }
     }
   }
 }
 ```
 
-*(If connecting to a remote/team Argus server protected with `ARGUS_API_KEY`, set `ARGUS_SERVER_URL` to that server's URL and pass `ARGUS_API_KEY` in `env`.)*
+*(If connecting to a remote/team Qawire server protected with `QAWIRE_API_KEY`, set `QAWIRE_SERVER_URL` to that server's URL and pass `QAWIRE_API_KEY` in `env`.)*
 
 All **37 MCP tools** grouped by workflow:
-- **Projects (4):** `argus_create_project`, `argus_list_projects`, `argus_get_project`, `argus_update_project`
-- **Discovery & Analysis (4):** `argus_scan_api`, `argus_list_endpoints`, `argus_analyze_api`, `argus_import_blueprint`
-- **Scenarios & Assertions (7):** `argus_list_scenarios`, `argus_add_scenario`, `argus_update_scenario`, `argus_batch_upsert_scenarios`, `argus_delete_scenario`, `argus_run_scenario`, `argus_get_response_fields`
-- **Execution & Self-Healing (4):** `argus_run_tests`, `argus_auto_refine`, `argus_full_pipeline`, `argus_send_request`
-- **Multi-Persona Flows (3):** `argus_list_flows`, `argus_create_flow`, `argus_run_flow`
-- **Reports & Regression Diffs (3):** `argus_get_results`, `argus_get_report`, `argus_compare_runs`
-- **Frontend Integration Guides (2):** `argus_generate_frontend_guide`, `argus_get_frontend_guide`
-- **Protocols — gRPC / WebSocket / SignalR (8):** `argus_discover_protocols`, `argus_get_protocol_catalog`, `argus_list_protocol_tests`, `argus_save_protocol_test`, `argus_list_protocol_runs`, `argus_run_websocket_test`, `argus_inspect_grpc_services`, `argus_run_grpc_test`
-- **Load & Performance (2):** `argus_run_load_test`, `argus_get_load_run`
+- **Projects (4):** `qawire_create_project`, `qawire_list_projects`, `qawire_get_project`, `qawire_update_project`
+- **Discovery & Analysis (4):** `qawire_scan_api`, `qawire_list_endpoints`, `qawire_analyze_api`, `qawire_import_blueprint`
+- **Scenarios & Assertions (7):** `qawire_list_scenarios`, `qawire_add_scenario`, `qawire_update_scenario`, `qawire_batch_upsert_scenarios`, `qawire_delete_scenario`, `qawire_run_scenario`, `qawire_get_response_fields`
+- **Execution & Self-Healing (4):** `qawire_run_tests`, `qawire_auto_refine`, `qawire_full_pipeline`, `qawire_send_request`
+- **Multi-Persona Flows (3):** `qawire_list_flows`, `qawire_create_flow`, `qawire_run_flow`
+- **Reports & Regression Diffs (3):** `qawire_get_results`, `qawire_get_report`, `qawire_compare_runs`
+- **Frontend Integration Guides (2):** `qawire_generate_frontend_guide`, `qawire_get_frontend_guide`
+- **Protocols — gRPC / WebSocket / SignalR (8):** `qawire_discover_protocols`, `qawire_get_protocol_catalog`, `qawire_list_protocol_tests`, `qawire_save_protocol_test`, `qawire_list_protocol_runs`, `qawire_run_websocket_test`, `qawire_inspect_grpc_services`, `qawire_run_grpc_test`
+- **Load & Performance (2):** `qawire_run_load_test`, `qawire_get_load_run`
 
 ---
 
@@ -199,12 +205,12 @@ All **37 MCP tools** grouped by workflow:
 
 | Package | Responsibility |
 | :--- | :--- |
-| `@argus/shared` | Domain types, Zod schemas, hierarchy builder, licensing types, JSONPath helpers |
-| `@argus/core` | Ingestion (`openapi`, `postman`, `graphql`, `proto`, `code` analyzers, `protocol-discovery`), execution engines (HTTP, WebSocket/SignalR, gRPC, Load), reporting (`HTML`, `Markdown`, `JSON`, `JUnit XML`, `Executive Audit`), frontend guide generator, and offline `Ed25519` license verifier |
-| `@argus/server` | Fastify 5 API + SSE streaming + SQLite / Drizzle ORM + API-key auth + CORS allowlist + SSRF safety guards |
-| `@argus/web` | Next.js 15 App Router UI with Dark Nebula & Porcelain Light themes, Load Studio, gRPC/SignalR Studios, Live Prototype & License Settings |
-| `@argus/cli` | `init`, `scan`, `test`, `ws`, `grpc`, `load`, `guide`, `serve` |
-| `@argus/mcp` | Stdio MCP server exposing 37 Zero-LLM tools |
+| `@qawire/shared` | Domain types, Zod schemas, hierarchy builder, licensing types, JSONPath helpers |
+| `@qawire/core` | Ingestion (`openapi`, `postman`, `graphql`, `proto`, `code` analyzers, `protocol-discovery`), execution engines (HTTP, WebSocket/SignalR, gRPC, Load), reporting (`HTML`, `Markdown`, `JSON`, `JUnit XML`, `Executive Audit`), frontend guide generator, and offline `Ed25519` license verifier |
+| `@qawire/server` | Fastify 5 API + SSE streaming + SQLite / Drizzle ORM + API-key auth + CORS allowlist + SSRF safety guards |
+| `@qawire/web` | Next.js 15 App Router UI with Dark Nebula & Porcelain Light themes, Load Studio, gRPC/SignalR Studios, Live Prototype & License Settings |
+| `@qawire/cli` | `init`, `scan`, `test`, `ws`, `grpc`, `load`, `guide`, `serve` |
+| `@qawire/mcp` | Stdio MCP server exposing 37 Zero-LLM tools |
 
 ---
 
@@ -212,17 +218,17 @@ All **37 MCP tools** grouped by workflow:
 
 ```bash
 pnpm build   # Builds all 6 packages cleanly
-pnpm test    # Runs Vitest suites across @argus/core (48), @argus/server (26), and @argus/mcp (3)
+pnpm test    # Runs Vitest suites across @qawire/core (48), @qawire/server (26), and @qawire/mcp (3)
 ```
 
 ---
 
 ## Open-Core Licensing & Commercial Options
 
-Argus uses a transparent **Open-Core / Dual-License** model:
+Qawire uses a transparent **Open-Core / Dual-License** model:
 
 - **Community Edition (`AGPL-3.0-or-later`):** Free forever with no account required — full REST, gRPC, WebSocket/SignalR, Frontend Guide, 37 MCP tools, and load testing up to **15 VUs / 50 RPS**.
 - **Pro Trial (14 Days, Offline):** Activate inside **Settings → License & Plan** (`/settings#license`) to evaluate unlimited load concurrency, client-branded **Executive HTML/Print-PDF Audit Reports**, and **CI JUnit XML** export.
-- **Pro / Team / Enterprise Commercial Licenses:** Offline **Ed25519-signed** license keys (`ARGUS1....`) — zero phone-home telemetry, safe for air-gapped networks, and commercial closed-source rights without AGPL obligations.
+- **Pro / Team / Enterprise Commercial Licenses:** Offline **Ed25519-signed** license keys (`QAWIRE1....`) — zero phone-home telemetry, safe for air-gapped networks, and commercial closed-source rights without AGPL obligations.
 
 See [`LICENSE`](./LICENSE) and [`COMMERCIAL-LICENSE.md`](./COMMERCIAL-LICENSE.md) for full details.

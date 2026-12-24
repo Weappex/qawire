@@ -1,4 +1,4 @@
-import { AuthConfig, extractJsonPath } from '@argus/shared';
+import { AuthConfig, extractJsonPath } from '@qawire/shared';
 import { HttpClient } from './http-client.js';
 import { ExecutionStateMachine, joinBaseUrlAndPath } from './state-machine.js';
 
@@ -8,7 +8,7 @@ export interface ResolvedAuth {
 }
 
 /**
- * Handles all Argus authentication strategies:
+ * Handles all Qawire authentication strategies:
  * none, bearer, api_key (header/query), basic, oauth2, and login_endpoint.
  */
 export class AuthHandler {

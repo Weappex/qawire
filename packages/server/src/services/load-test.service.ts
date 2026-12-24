@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { LoadRunner } from '@argus/core';
+import { LoadRunner } from '@qawire/core';
 import {
   createId,
   CreateLoadProfileSchema,
@@ -13,7 +13,7 @@ import {
   type LoadTelemetryTick,
   type LoadThresholds,
   type SavedLoadProfile,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { db } from '../db/index.js';
 import { loadProfiles, loadRuns, projects } from '../db/schema.js';
 import { maskLoadConfig } from './secrets.js';

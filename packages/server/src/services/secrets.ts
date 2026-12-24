@@ -4,7 +4,7 @@ export const SECRET_MASK_PREFIX = '••••';
 const ENCRYPTED_PREFIX = 'enc:v1:';
 
 function getEncryptionKey(): Buffer | null {
-  const raw = (process.env.ARGUS_SECRET_KEY || '').trim();
+  const raw = (process.env.QAWIRE_SECRET_KEY || process.env.ARGUS_SECRET_KEY || '').trim();
   if (!raw) return null;
   return crypto.createHash('sha256').update(raw, 'utf8').digest();
 }

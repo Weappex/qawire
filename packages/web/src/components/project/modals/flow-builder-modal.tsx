@@ -17,7 +17,7 @@ import {
   parseStatusExpectationInput,
   formatStatusExpectationInput,
   type ProjectPersona,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { api } from '@/lib/api';
 import { parseCurlCommand } from '@/lib/curl';
 
@@ -232,7 +232,7 @@ export function FlowBuilderModal({
 
   const handleComposeWithAI = async () => {
     if (!aiPrompt.trim()) {
-      setError('Describe the user journey you want Argus AI to build.');
+      setError('Describe the user journey you want Qawire AI to build.');
       return;
     }
     setAiLoading(true);
@@ -465,7 +465,7 @@ export function FlowBuilderModal({
                   Describe the multi-step business flow (Arabic or English)
                 </label>
                 <p className="text-[11px] text-slate-500 mb-2">
-                  Mention user roles (e.g., customer vs manager/admin) and what Argus should verify at each step.
+                  Mention user roles (e.g., customer vs manager/admin) and what Qawire should verify at each step.
                 </p>
                 <textarea
                   rows={5}
@@ -571,7 +571,7 @@ export function FlowBuilderModal({
               ) : (
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">
-                    Paste 1 or more sequential cURL commands (Argus auto-chains IDs & tokens between steps)
+                    Paste 1 or more sequential cURL commands (Qawire auto-chains IDs & tokens between steps)
                   </label>
                   <textarea
                     rows={7}

@@ -23,7 +23,7 @@ function collectHeader(value: string, previous: string[] = []): string[] {
 }
 
 program
-  .name('argus')
+  .name('qawire')
   .description('The All-Seeing AI API Testing Platform')
   .version('1.0.0')
   .hook('preAction', () => {
@@ -32,13 +32,13 @@ program
 
 program
   .command('init')
-  .description('Scaffold a Git-native .argus/config.json file for CI/CD runs')
+  .description('Scaffold a Git-native .qawire/config.json file for CI/CD runs')
   .option('-b, --base-url <url>', 'Target API base URL', 'http://localhost:5000')
   .option('-s, --source <value>', 'OpenAPI URL or source directory', 'http://localhost:5000/swagger/v1/swagger.json')
   .option('-t, --type <type>', 'Source type', 'openapi')
   .option('-d, --domain <domain>', 'Domain profile', 'ecommerce')
   .action((opts) => {
-    const dir = path.resolve('.argus');
+    const dir = path.resolve('.qawire');
     const target = path.join(dir, 'config.json');
     fs.mkdirSync(dir, { recursive: true });
     const template = {
@@ -50,14 +50,14 @@ program
       failUnder: 80,
       authConfig: {
         type: 'bearer',
-        token: '{{env:ARGUS_AUTH_TOKEN}}',
+        token: '{{env:QAWIRE_AUTH_TOKEN}}',
       },
       secondaryAuthConfig: {
         type: 'bearer',
-        token: '{{env:ARGUS_USER_B_TOKEN}}',
+        token: '{{env:QAWIRE_USER_B_TOKEN}}',
       },
       headers: {
-        'X-Tenant-Id': '{{env:ARGUS_TENANT_ID}}',
+        'X-Tenant-Id': '{{env:QAWIRE_TENANT_ID}}',
       },
       slo: {
         defaultMaxDurationMs: 2500,
@@ -70,7 +70,7 @@ program
       },
     };
     fs.writeFileSync(target, JSON.stringify(template, null, 2) + '\n', 'utf-8');
-    console.log(chalk.green(`✓ Created Git-native Argus config at ${chalk.bold(target)}`));
+    console.log(chalk.green(`✓ Created Git-native Qawire config at ${chalk.bold(target)}`));
   });
 
 program
@@ -85,18 +85,18 @@ program
 program
   .command('test')
   .description('Autonomously probe, orchestrate business flows, and execute test scenarios')
-  .argument('[url]', 'Target API URL, OpenAPI spec, or code path (defaults to .argus/config.json)')
+  .argument('[url]', 'Target API URL, OpenAPI spec, or code path (defaults to .qawire/config.json)')
   .option('-b, --base-url <url>', 'Target API base URL override (required when scanning local code)')
   .option('-t, --type <type>', 'Source type (url, openapi, postman, code, graphql, blueprint, natural_language)')
   .option('-d, --domain <domain>', 'Domain knowledge profile (ecommerce, saas, fintech, healthcare, education)')
-  .option('--auth-token <token>', 'Bearer token or {{env:ARGUS_AUTH_TOKEN}}')
+  .option('--auth-token <token>', 'Bearer token or {{env:QAWIRE_AUTH_TOKEN}}')
   .option('--user-b-token <token>', 'Secondary user Bearer token for BOLA/IDOR tests')
   .option('-H, --header <header>', 'Extra header (e.g. "X-Tenant-Id: default")', collectHeader, [])
-  .option('-e, --env <name>', 'Environment profile from .argus/config.json (e.g. staging)')
+  .option('-e, --env <name>', 'Environment profile from .qawire/config.json (e.g. staging)')
   .option('-c, --categories <list>', 'Comma-separated categories (happy,validation,security,edge,business)')
   .option('--max-duration <ms>', 'Per-endpoint latency SLO budget in milliseconds')
   .option('--auto-refine', 'Run RefineAgent on failures and re-run suite automatically')
-  .option('--config <path>', 'Path to Git-native Argus JSON config (default: .argus/config.json)')
+  .option('--config <path>', 'Path to Git-native Qawire JSON config (default: .qawire/config.json)')
   .option('--probe-live', 'Actively probe live endpoints to discover hidden validation rules')
   .option('-r, --report <format>', 'Generate report format (html, markdown, json, junit)')
   .option('-o, --save-report <filepath>', 'Save exported report to file path')
@@ -108,7 +108,7 @@ program
 
 program
   .command('serve')
-  .description('Start the local Argus Fastify backend engine and Next.js Web UI')
+  .description('Start the local Qawire Fastify backend engine and Next.js Web UI')
   .option('-p, --port <port>', 'Backend server port', '4700')
   .option('--web-port <port>', 'Next.js Web UI port', '3005')
   .option('--no-web', 'Run only the Fastify API backend without Next.js')
@@ -117,9 +117,9 @@ program
 
 program
   .command('guide')
-  .description('Generate & export a Post-Test Frontend Implementation Guide for an Argus project')
-  .argument('<projectId>', 'Argus Project ID')
-  .option('--server <url>', 'Argus server URL', 'http://localhost:4700')
+  .description('Generate & export a Post-Test Frontend Implementation Guide for an Qawire project')
+  .argument('<projectId>', 'Qawire Project ID')
+  .option('--server <url>', 'Qawire server URL', 'http://localhost:4700')
   .option('--run <runId>', 'Specific Test Run ID (defaults to latest completed run)')
   .option('-s, --stack <stack>', 'Target frontend stack (agnostic, nextjs, flutter, vue)', 'agnostic')
   .option('-f, --format <format>', 'Output format (html, markdown, json)', 'html')

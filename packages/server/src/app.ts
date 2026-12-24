@@ -44,9 +44,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     contentSecurityPolicy: false,
   });
 
-  // Rate limiting (configurable via ARGUS_RATE_LIMIT_MAX)
+  // Rate limiting (configurable via QAWIRE_RATE_LIMIT_MAX)
   await app.register(rateLimit, {
-    max: parseInt(process.env.ARGUS_RATE_LIMIT_MAX || '300', 10),
+    max: parseInt(process.env.QAWIRE_RATE_LIMIT_MAX || process.env.ARGUS_RATE_LIMIT_MAX || '300', 10),
     timeWindow: '1 minute',
     allowList: (req) => req.url.split('?')[0] === '/api/health',
   });
@@ -65,7 +65,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     credentials: false,
   });
 
-  // Enforce API key authentication when ARGUS_API_KEY is configured
+  // Enforce API key authentication when QAWIRE_API_KEY is configured
   registerAuthHook(app);
 
   // Support empty JSON body on POST/PUT/PATCH

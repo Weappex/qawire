@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ApiBlueprint, BlueprintEndpoint, HttpMethod, createId } from '@argus/shared';
+import { ApiBlueprint, BlueprintEndpoint, HttpMethod, createId } from '@qawire/shared';
 import { LLMClient, LLMConfig } from '../agents/llm-client.js';
 
 const NLBlueprintSchema = z.object({
@@ -92,7 +92,7 @@ export class NaturalLanguageParser {
   }): Promise<ApiBlueprint> {
     const parsed = await this.llm.generateStructured({
       system:
-        'You are Argus API Designer. Given a natural language API description, infer the REST endpoints (path, method, summary, isPublic, tags).',
+        'You are Qawire API Designer. Given a natural language API description, infer the REST endpoints (path, method, summary, isPublic, tags).',
       prompt: `Infer REST API endpoints for this description:\n${params.description}`,
       schema: NLBlueprintSchema,
       cacheKey: `nl_${params.description.slice(0, 80)}`,

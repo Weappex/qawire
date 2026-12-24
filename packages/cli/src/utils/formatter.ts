@@ -1,8 +1,8 @@
 import chalk from 'chalk';
 import Table from 'cli-table3';
 import boxen from 'boxen';
-import { BlueprintEndpoint, TestResult } from '@argus/shared';
-import { HealthScoreBreakdown } from '@argus/core';
+import { BlueprintEndpoint, TestResult } from '@qawire/shared';
+import { HealthScoreBreakdown } from '@qawire/core';
 
 export function formatMethod(method: string): string {
   switch (method.toUpperCase()) {

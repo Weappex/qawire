@@ -10,8 +10,8 @@ import {
   refineUnresolvedWithLLM,
   FrontendGuideBuilder,
   FrontendGuideWriter,
-} from '@argus/core';
-import { AuthConfig, createId, Endpoint, Field, FrontendTargetStack, TestResult, ValidationRule } from '@argus/shared';
+} from '@qawire/core';
+import { AuthConfig, createId, Endpoint, Field, FrontendTargetStack, TestResult, ValidationRule } from '@qawire/shared';
 import chalk from 'chalk';
 import ora from 'ora';
 import {
@@ -60,11 +60,11 @@ function parseHeadersOption(headerArgs?: string[]): Record<string, string> {
 }
 
 export async function testCommand(targetSource: string | undefined, options: TestOptions): Promise<void> {
-  // Load optional git-native .argus/config.json if present or requested via --config
+  // Load optional git-native .qawire/config.json if present or requested via --config
   let fileCfg: any = null;
   const cfgCandidate = options.config
     ? path.resolve(options.config)
-    : path.resolve('.argus/config.json');
+    : path.resolve('.qawire/config.json');
   if (fs.existsSync(cfgCandidate)) {
     try {
       fileCfg = JSON.parse(resolveEnvTemplates(fs.readFileSync(cfgCandidate, 'utf-8')));
@@ -83,7 +83,7 @@ export async function testCommand(targetSource: string | undefined, options: Tes
 
   const rawSource = (targetSource || fileCfg?.sourceValue || envProfile?.baseUrl || fileCfg?.baseUrl || '').trim();
   if (!rawSource) {
-    console.error(chalk.red('Missing <url> argument (and no .argus/config.json sourceValue found).'));
+    console.error(chalk.red('Missing <url> argument (and no .qawire/config.json sourceValue found).'));
     process.exit(1);
   }
 
@@ -360,13 +360,13 @@ export async function testCommand(targetSource: string | undefined, options: Tes
     }
   }
 
-  // 6. Report Export (Categorized via @argus/core ReportWriter)
+  // 6. Report Export (Categorized via @qawire/core ReportWriter)
   if (options.saveReport || options.report) {
     if (options.report === 'junit') {
       assertCliJunitGate();
     }
     const reportData = {
-      title: blueprint.metadata?.title || 'Argus Test Run',
+      title: blueprint.metadata?.title || 'Qawire Test Run',
       baseUrl: cleanBaseUrl || blueprint.metadata?.baseUrl || rawSource,
       runId,
       timestamp: new Date().toISOString(),
@@ -381,7 +381,7 @@ export async function testCommand(targetSource: string | undefined, options: Tes
     };
 
     const ext = options.report === 'markdown' ? 'md' : options.report === 'junit' ? 'xml' : options.report || 'html';
-    const outPath = options.saveReport || `argus-report-${Date.now()}.${ext}`;
+    const outPath = options.saveReport || `qawire-report-${Date.now()}.${ext}`;
     const savedPath = ReportWriter.saveReport(reportData, outPath, options.report);
     console.log(chalk.bold.green(`\n📄 Categorized report exported to: `) + chalk.underline.cyan(savedPath));
   }
@@ -466,7 +466,7 @@ export async function testCommand(targetSource: string | undefined, options: Tes
     const guide = builder.build({
       project: {
         id: 'cli_run',
-        name: blueprint.metadata?.title || 'Argus API',
+        name: blueprint.metadata?.title || 'Qawire API',
         description: null,
         baseUrl: cleanBaseUrl || blueprint.metadata?.baseUrl || rawSource,
         sourceType: (options.type || 'url') as any,
@@ -492,7 +492,7 @@ export async function testCommand(targetSource: string | undefined, options: Tes
       options: { targetStack: stack, language: 'bilingual' },
     });
 
-    const guideOut = options.saveGuide || `argus-frontend-guide-${stack}-${Date.now()}.html`;
+    const guideOut = options.saveGuide || `qawire-frontend-guide-${stack}-${Date.now()}.html`;
     const fmt = guideOut.endsWith('.md') ? 'markdown' : guideOut.endsWith('.json') ? 'json' : 'html';
     const savedGuidePath = FrontendGuideWriter.saveGuide(guide, guideOut, fmt);
     console.log(

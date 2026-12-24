@@ -4,7 +4,7 @@ import {
   type WebSocketRunResult,
   type WebSocketTestSpec,
   type WsFrameEvent,
-} from '@argus/shared';
+} from '@qawire/shared';
 import {
   boundPayloadPreview,
   evaluateProtocolAssertions,
@@ -387,7 +387,7 @@ export class WebSocketRunner {
                   closeReason = reason ? reason.toString('utf8') : undefined;
                   resolve();
                 });
-                activeWs.close(code, 'Argus test complete');
+                activeWs.close(code, 'Qawire test complete');
               });
               const codeOk = step.expectedCloseCode === undefined || closeCode === step.expectedCloseCode;
               if (codeOk) assertionsPassed++;

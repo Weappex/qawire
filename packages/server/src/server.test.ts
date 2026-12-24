@@ -5,11 +5,11 @@ import path from 'path';
 import fs from 'fs';
 import http from 'http';
 
-const tempDbPath = path.join(os.tmpdir(), `argus-server-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
+const tempDbPath = path.join(os.tmpdir(), `qawire-server-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
 process.env.DATABASE_PATH = tempDbPath;
 process.env.NODE_ENV = 'test';
 
-describe('Argus Server API & Regression Suite', () => {
+describe('Qawire Server API & Regression Suite', () => {
   let app: FastifyInstance;
   let dbModule: typeof import('./db/index.js');
   let schemaModule: typeof import('./db/schema.js');
@@ -55,7 +55,7 @@ describe('Argus Server API & Regression Suite', () => {
         domain: 'ecommerce',
         config: {
           executionProfile: 'safe_validation',
-          dataSignaturePrefix: 'argus_test_',
+          dataSignaturePrefix: 'qawire_test_',
         },
       },
     });
@@ -189,7 +189,7 @@ describe('Argus Server API & Regression Suite', () => {
     expect(body.data.connected).toBe(false);
   });
 
-  it('03-ARGUS-API: supports endpoint filters, fields, validations, single scenario detail, flows detail, filtered run results, and persisted reports', async () => {
+  it('03-QAWIRE-API: supports endpoint filters, fields, validations, single scenario detail, flows detail, filtered run results, and persisted reports', async () => {
     // 1. Create project + 2 endpoints
     const pRes = await app.inject({
       method: 'POST',
@@ -379,7 +379,7 @@ describe('Argus Server API & Regression Suite', () => {
         llm: {
           provider: 'gemini',
           model: 'gemini-2.5-flash',
-          apiKey: 'test_llm_key_dummy_987654',
+          apiKey: 'AIzaSySecretKey987654',
         },
       },
     });
@@ -396,7 +396,7 @@ describe('Argus Server API & Regression Suite', () => {
       payload: { llm: { provider: 'gemini', model: 'gemini-2.5-pro', apiKey: '••••7654' } },
     });
     const rawSetting = await dbModule.db.query.settings.findFirst();
-    expect((rawSetting?.value as any).llm.apiKey).toBe('test_llm_key_dummy_987654');
+    expect((rawSetting?.value as any).llm.apiKey).toBe('AIzaSySecretKey987654');
 
     // 2. Spin up a tiny local HTTP echo server to verify single-scenario auth + headers & full-pipeline non-duplication
     const http = await import('node:http');
@@ -837,7 +837,7 @@ describe('Argus Server API & Regression Suite', () => {
         sourceType: 'openapi',
         domain: 'ecommerce',
         config: {
-          customHeaders: { 'X-Workspace': 'argus-mcp' },
+          customHeaders: { 'X-Workspace': 'qawire-mcp' },
         },
       },
     });

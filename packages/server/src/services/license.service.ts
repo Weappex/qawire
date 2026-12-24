@@ -4,8 +4,8 @@ import {
   buildLocalTrialStatus,
   buildSignedLicenseStatus,
   verifyLicenseKey,
-} from '@argus/core';
-import type { LicenseFeature, LicenseStatus } from '@argus/shared';
+} from '@qawire/core';
+import type { LicenseFeature, LicenseStatus } from '@qawire/shared';
 import { db } from '../db/index.js';
 import { settings } from '../db/schema.js';
 
@@ -67,7 +67,7 @@ export class LicenseService {
     const trialAvailable = !trial;
 
     // 1. Environment variable takes highest precedence (Docker / CI / air-gapped)
-    const envKey = (process.env.ARGUS_LICENSE_KEY || '').trim();
+    const envKey = (process.env.QAWIRE_LICENSE_KEY || process.env.ARGUS_LICENSE_KEY || '').trim();
     if (envKey) {
       return buildSignedLicenseStatus(envKey, 'env', trialAvailable);
     }
@@ -128,7 +128,7 @@ export class LicenseService {
     const existing = await this.getStoredTrial();
     if (existing) {
       const err: any = new Error(
-        'A local 14-day Pro Trial has already been started on this Argus instance.'
+        'A local 14-day Pro Trial has already been started on this Qawire instance.'
       );
       err.statusCode = 409;
       err.code = 'TRIAL_ALREADY_USED';
@@ -158,7 +158,7 @@ export class LicenseService {
 
     const message =
       customMessage ||
-      `Feature "${feature}" requires Argus Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.`;
+      `Feature "${feature}" requires Qawire Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.`;
     throw new LicenseRequiredError(message, feature, status);
   }
 

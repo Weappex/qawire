@@ -1,4 +1,4 @@
-name: Argus Autonomous API QA
+name: Qawire Autonomous API QA
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
     branches: [main, master]
 
 jobs:
-  argus-api-qa:
+  qawire-api-qa:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,23 +24,23 @@ jobs:
       - name: Start your target API server in background
         run: |
           # Replace with your API startup command (e.g., docker compose up -d api && wait for /health)
-          echo "Start target API here before running Argus"
+          echo "Start target API here before running Qawire"
 
-      - name: Run Argus CI Suite
+      - name: Run Qawire CI Suite
         env:
-          ARGUS_AUTH_TOKEN: ${{ secrets.ARGUS_AUTH_TOKEN }}
-          ARGUS_TENANT_ID: ${{ vars.ARGUS_TENANT_ID || 'default' }}
+          QAWIRE_AUTH_TOKEN: ${{ secrets.QAWIRE_AUTH_TOKEN }}
+          QAWIRE_TENANT_ID: ${{ vars.QAWIRE_TENANT_ID || 'default' }}
         run: |
-          pnpm argus test \
-            --config .argus/config.json \
+          pnpm qawire test \
+            --config .qawire/config.json \
             --auto-refine \
             --fail-under 80 \
             --report markdown \
-            --save-report argus-report.md
+            --save-report qawire-report.md
 
       - name: Upload Categorized Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: argus-api-qa-report
-          path: argus-report.md
+          name: qawire-api-qa-report
+          path: qawire-report.md

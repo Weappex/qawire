@@ -7,7 +7,7 @@ import type {
   WsHubDescriptor,
   WsHubMethodDescriptor,
   WsHubParameter,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { ProtoParser } from './proto-parser.js';
 
 const SKIP_DIRS = new Set([
@@ -66,7 +66,7 @@ export function sampleValueForParamType(name: string, type: string): any {
     if (lowerName.includes('session')) return 'test-session-1';
     if (lowerName.includes('id')) return 'id_123';
     if (lowerName.includes('message') || lowerName.includes('text') || lowerName.includes('prompt')) {
-      return 'Hello from Argus';
+      return 'Hello from Qawire';
     }
     return `sample_${name}`;
   }

@@ -3,7 +3,7 @@ import {
   ExecutionStateMachine,
   interpolateEndpointPathWithState,
   joinBaseUrlAndPath,
-} from '@argus/core';
+} from '@qawire/core';
 import type { EffectiveExecutionContext } from './environment.service.js';
 
 export interface ResolvedExecutionEnvelope {

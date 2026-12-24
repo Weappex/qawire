@@ -2,7 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { db } from '../db/index.js';
 import { projects } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { IngestionManager } from '@argus/core';
+import { IngestionManager } from '@qawire/core';
 import { upsertScannedBlueprint } from '../services/analysis.service.js';
 import { protocolService } from '../services/protocol.service.js';
 import { assertSafeTargetUrl, assertSafeWorkspacePath } from '../services/security-guards.js';

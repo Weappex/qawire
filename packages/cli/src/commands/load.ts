@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { LoadRunner } from '@argus/core';
+import { LoadRunner } from '@qawire/core';
 import { assertCliLoadLimits } from '../utils/license.js';
 
 function parseHeaders(items: string[] = []): Record<string, string> {

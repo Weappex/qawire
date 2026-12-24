@@ -1,10 +1,10 @@
 {
-  "name": "@argus/mcp",
+  "name": "@qawire/mcp",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "argus-mcp": "./dist/index.js"
+    "qawire-mcp": "./dist/index.js"
   },
   "main": "./dist/index.js",
   "scripts": {
@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@argus/shared": "workspace:*",
+    "@qawire/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^3.24.2"
   },

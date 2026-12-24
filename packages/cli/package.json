@@ -1,10 +1,10 @@
 {
-  "name": "@argus/cli",
+  "name": "@qawire/cli",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "argus": "./dist/index.js"
+    "qawire": "./dist/index.js"
   },
   "main": "./dist/index.js",
   "scripts": {
@@ -13,8 +13,8 @@
     "start": "node ./dist/index.js"
   },
   "dependencies": {
-    "@argus/core": "workspace:*",
-    "@argus/shared": "workspace:*",
+    "@qawire/core": "workspace:*",
+    "@qawire/shared": "workspace:*",
     "boxen": "^8.0.1",
     "chalk": "^5.4.1",
     "cli-table3": "^0.6.5",

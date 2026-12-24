@@ -1,4 +1,4 @@
-import { TestResult, BlueprintEndpoint } from '@argus/shared';
+import { TestResult, BlueprintEndpoint } from '@qawire/shared';
 
 export interface RegressionItem {
   scenarioId: string;

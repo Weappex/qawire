@@ -7,7 +7,7 @@ import {
   ParamLocation,
   createId,
   isPublicBootstrapEndpoint,
-} from '@argus/shared';
+} from '@qawire/shared';
 
 export interface ParseOpenApiOptions {
   projectId: string;
@@ -18,7 +18,7 @@ export interface ParseOpenApiOptions {
 
 export class OpenApiParser {
   /**
-   * Parse an OpenAPI 3.x or Swagger 2.0 specification into an Argus ApiBlueprint.
+   * Parse an OpenAPI 3.x or Swagger 2.0 specification into an Qawire ApiBlueprint.
    */
   async parse(options: ParseOpenApiOptions): Promise<ApiBlueprint> {
     let spec: any;

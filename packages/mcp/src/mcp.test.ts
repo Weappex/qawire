@@ -1,35 +1,35 @@
 import { describe, it, expect } from 'vitest';
 import http from 'http';
 import net from 'net';
-import { ARGUS_TOOLS } from './tools.js';
-import { ArgusApiClient } from './client.js';
+import { QAWIRE_TOOLS } from './tools.js';
+import { QawireApiClient } from './client.js';
 
-describe('@argus/mcp Zero-LLM Refactor & Client Diagnostics', () => {
+describe('@qawire/mcp Zero-LLM Refactor & Client Diagnostics', () => {
   it('exposes exactly 37 Agent-Native Zero-LLM tools without compose_* or useAi/inferAi', () => {
-    expect(ARGUS_TOOLS).toHaveLength(37);
+    expect(QAWIRE_TOOLS).toHaveLength(37);
 
-    const names = ARGUS_TOOLS.map((t) => t.name);
-    expect(names).not.toContain('argus_compose_assertions');
-    expect(names).not.toContain('argus_compose_flow');
-    expect(names).toContain('argus_batch_upsert_scenarios');
-    expect(names).toContain('argus_discover_protocols');
-    expect(names).toContain('argus_get_protocol_catalog');
-    expect(names).toContain('argus_list_protocol_tests');
-    expect(names).toContain('argus_save_protocol_test');
-    expect(names).toContain('argus_list_protocol_runs');
-    expect(names).toContain('argus_run_websocket_test');
-    expect(names).toContain('argus_inspect_grpc_services');
-    expect(names).toContain('argus_run_grpc_test');
-    expect(names).toContain('argus_run_load_test');
-    expect(names).toContain('argus_get_load_run');
+    const names = QAWIRE_TOOLS.map((t) => t.name);
+    expect(names).not.toContain('qawire_compose_assertions');
+    expect(names).not.toContain('qawire_compose_flow');
+    expect(names).toContain('qawire_batch_upsert_scenarios');
+    expect(names).toContain('qawire_discover_protocols');
+    expect(names).toContain('qawire_get_protocol_catalog');
+    expect(names).toContain('qawire_list_protocol_tests');
+    expect(names).toContain('qawire_save_protocol_test');
+    expect(names).toContain('qawire_list_protocol_runs');
+    expect(names).toContain('qawire_run_websocket_test');
+    expect(names).toContain('qawire_inspect_grpc_services');
+    expect(names).toContain('qawire_run_grpc_test');
+    expect(names).toContain('qawire_run_load_test');
+    expect(names).toContain('qawire_get_load_run');
 
-    const getRespTool = ARGUS_TOOLS.find((t) => t.name === 'argus_get_response_fields')!;
+    const getRespTool = QAWIRE_TOOLS.find((t) => t.name === 'qawire_get_response_fields')!;
     expect((getRespTool.inputSchema as any).properties.inferAi).toBeUndefined();
 
-    const guideTool = ARGUS_TOOLS.find((t) => t.name === 'argus_generate_frontend_guide')!;
+    const guideTool = QAWIRE_TOOLS.find((t) => t.name === 'qawire_generate_frontend_guide')!;
     expect((guideTool.inputSchema as any).properties.useAi).toBeUndefined();
 
-    const analyzeTool = ARGUS_TOOLS.find((t) => t.name === 'argus_analyze_api')!;
+    const analyzeTool = QAWIRE_TOOLS.find((t) => t.name === 'qawire_analyze_api')!;
     expect((analyzeTool.inputSchema as any).properties.controllerFilter).toBeDefined();
     expect((analyzeTool.inputSchema as any).properties.endpointFilter).toBeDefined();
   });
@@ -64,7 +64,7 @@ describe('@argus/mcp Zero-LLM Refactor & Client Diagnostics', () => {
 
     await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', () => resolve()));
     const port = (mockServer.address() as any).port;
-    const client = new ArgusApiClient({ baseUrl: `http://127.0.0.1:${port}` });
+    const client = new QawireApiClient({ baseUrl: `http://127.0.0.1:${port}` });
 
     try {
       await client.createProject({
@@ -118,7 +118,7 @@ describe('@argus/mcp Zero-LLM Refactor & Client Diagnostics', () => {
     }
   });
 
-  it('throws a clear diagnostic error when Argus Server is unreachable', async () => {
+  it('throws a clear diagnostic error when Qawire Server is unreachable', async () => {
     // Allocate and immediately close an ephemeral port to ensure ECONNREFUSED
     const unusedPort = await new Promise<number>((resolve) => {
       const srv = net.createServer();
@@ -128,7 +128,7 @@ describe('@argus/mcp Zero-LLM Refactor & Client Diagnostics', () => {
       });
     });
 
-    const client = new ArgusApiClient({ baseUrl: `http://127.0.0.1:${unusedPort}` });
-    await expect(client.listProjects()).rejects.toThrow(/Argus Server is unreachable at http:\/\/127\.0\.0\.1:/);
+    const client = new QawireApiClient({ baseUrl: `http://127.0.0.1:${unusedPort}` });
+    await expect(client.listProjects()).rejects.toThrow(/Qawire Server is unreachable at http:\/\/127\.0\.0\.1:/);
   });
 });

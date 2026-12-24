@@ -1,4 +1,4 @@
-import { ApiBlueprint, createId } from '@argus/shared';
+import { ApiBlueprint, createId } from '@qawire/shared';
 import { OpenApiParser } from './openapi-parser.js';
 
 export interface CrawlOptions {

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { ApiBlueprint, BlueprintEndpoint, HttpMethod, createId } from '@argus/shared';
+import { ApiBlueprint, BlueprintEndpoint, HttpMethod, createId } from '@qawire/shared';
 import {
   CodeAnalyzer,
   walkSourceFiles,

@@ -37,9 +37,9 @@ import {
   extractFieldsFromSampleBody,
   compileVisualRuleToExpression,
   parseExpressionToVisualRule,
-} from '@argus/shared';
+} from '@qawire/shared';
 
-describe('@argus/core Engine & Agent Pipeline', () => {
+describe('@qawire/core Engine & Agent Pipeline', () => {
   const sampleSpec = {
     openapi: '3.0.0',
     info: { title: 'Test E-Commerce API', version: '1.0.0' },
@@ -647,7 +647,7 @@ describe('@argus/core Engine & Agent Pipeline', () => {
   });
 
   it('13. CodeAnalyzerFactory: detects and extracts routes from Express, FastAPI, and ASP.NET codebases', async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'argus-code-test-'));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'qawire-code-test-'));
     try {
       // Express fixture
       const expDir = path.join(tmpRoot, 'exp-app');

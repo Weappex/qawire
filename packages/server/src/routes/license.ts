@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { ActivateLicenseRequestSchema, StartTrialRequestSchema } from '@argus/shared';
+import { ActivateLicenseRequestSchema, StartTrialRequestSchema } from '@qawire/shared';
 import { licenseService } from '../services/license.service.js';
 
 export const licenseRoutes: FastifyPluginAsync = async (app) => {

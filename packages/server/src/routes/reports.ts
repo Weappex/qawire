@@ -18,7 +18,7 @@ export const reportRoutes: FastifyPluginAsync = async (app) => {
     try {
       await licenseService.assertFeature(
         'executive_audit_report',
-        'Executive Audit Report (HTML / Print-PDF) requires Argus Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.'
+        'Executive Audit Report (HTML / Print-PDF) requires Qawire Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.'
       );
     } catch (err: any) {
       return reply.status(err?.statusCode || 402).send({
@@ -81,7 +81,7 @@ export const reportRoutes: FastifyPluginAsync = async (app) => {
         try {
           await licenseService.assertFeature(
             'ci_junit_gate',
-            'CI/CD JUnit XML export requires Argus Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.'
+            'CI/CD JUnit XML export requires Qawire Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.'
           );
         } catch (err: any) {
           return reply.status(err?.statusCode || 402).send({

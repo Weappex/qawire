@@ -38,7 +38,7 @@ function resolveDbFilePath(rawPath: string): string {
   return cwdCandidate;
 }
 
-const rawDbPath = process.env.DATABASE_PATH || './data/argus.db';
+const rawDbPath = process.env.DATABASE_PATH || './data/qawire.db';
 const dbFilePath = resolveDbFilePath(rawDbPath);
 const dbDir = path.dirname(dbFilePath);
 

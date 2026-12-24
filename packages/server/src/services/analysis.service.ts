@@ -20,8 +20,8 @@ import {
   type OrchestrationResult,
   type ExecutionSummary,
   type HealthScoreBreakdown,
-} from '@argus/core';
-import { createId, type ApiBlueprint, type BlueprintEndpoint, type Settings } from '@argus/shared';
+} from '@qawire/core';
+import { createId, type ApiBlueprint, type BlueprintEndpoint, type Settings } from '@qawire/shared';
 import { reportService } from './report.service.js';
 import { dispatchProjectWebhooks } from './webhook.service.js';
 

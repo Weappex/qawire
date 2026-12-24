@@ -34,7 +34,7 @@ import type {
   FrontendGuide,
   FrontendGuideLanguage,
   FrontendScreen,
-} from '@argus/shared';
+} from '@qawire/shared';
 
 export interface LiveAppPrototypeProps {
   guide: FrontendGuide;
@@ -997,7 +997,7 @@ export function LiveAppPrototype({ guide, language, onInspectCode }: LiveAppProt
 
       {/* Simulated Real Application Frame */}
       <div
-        className={`argus-preview-isolated relative rounded-2xl border overflow-hidden shadow-2xl ${
+        className={`qawire-preview-isolated relative rounded-2xl border overflow-hidden shadow-2xl ${
           fullscreen ? 'flex-1 flex flex-col' : 'min-h-[680px] flex flex-col'
         } ${
           device === 'mobile'

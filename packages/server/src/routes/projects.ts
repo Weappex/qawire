@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { projectService } from '../services/project.service.js';
-import { CreateProjectSchema, UpdateProjectSchema, createId, TestScenario, ApiBlueprint } from '@argus/shared';
+import { CreateProjectSchema, UpdateProjectSchema, createId, TestScenario, ApiBlueprint } from '@qawire/shared';
 import { db, sqliteClient } from '../db/index.js';
 import { 
   projects, 
@@ -25,7 +25,7 @@ import {
   SpecDriftAnalyzer,
   AssertionComposerAgent,
   LLMClient,
-} from '@argus/core';
+} from '@qawire/core';
 import { endpointService } from '../services/endpoint.service.js';
 import { discoverEndpointResponseFields } from '../services/response-fields.service.js';
 import {
@@ -67,7 +67,7 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
 
   // 1-Click Live Demo Store workspace seeder (registers built-in /api/store OpenAPI spec)
   app.post('/demo', async (_request, reply) => {
-    const demoName = 'Argus Live Demo Store';
+    const demoName = 'Qawire Live Demo Store';
     const existing = await db.query.projects.findFirst({
       where: eq(projects.name, demoName),
     });
@@ -89,7 +89,7 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
 
     const project = await projectService.create({
       name: demoName,
-      description: 'Built-in interactive e-commerce sandbox for testing Argus discovery, scenarios, security probes, and load benchmarks.',
+      description: 'Built-in interactive e-commerce sandbox for testing Qawire discovery, scenarios, security probes, and load benchmarks.',
       baseUrl: storeBaseUrl,
       sourceType: 'openapi',
       sourceValue: openApiUrl,
@@ -236,7 +236,7 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
     });
   });
 
-  // Import Argus Blueprint into Project (from AI Agent / MCP)
+  // Import Qawire Blueprint into Project (from AI Agent / MCP)
   app.post('/:id/blueprint', async (request, reply) => {
     const { id } = request.params as { id: string };
     const project = await projectService.getById(id);
@@ -1323,7 +1323,7 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
         skipped: 0,
         durationMs: 42,
         p95DurationMs: 42,
-        summaryText: `Test alert from Argus QA workspace "${project.name}". Webhook integration is connected and operational.`,
+        summaryText: `Test alert from Qawire QA workspace "${project.name}". Webhook integration is connected and operational.`,
       },
       { targetWebhookId: webhookId, forceAllMatching: true }
     );

@@ -2,7 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import {
   FrontendGuideExportQuerySchema,
   GenerateFrontendGuideSchema,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { frontendGuideService } from '../services/frontend-guide.service.js';
 
 export const frontendGuideRoutes: FastifyPluginAsync = async (app) => {

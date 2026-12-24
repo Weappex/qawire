@@ -33,7 +33,7 @@ import {
   type TestRun,
   type TestScenario,
   type ValidationRule,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { StackCodeGenerator } from './stack-code-generator.js';
 
 export interface FrontendGuideBuildInput {
@@ -420,7 +420,7 @@ function escapeMermaidText(raw: string): string {
 /**
  * Deterministic Stage 1 Frontend Implementation Guide Builder.
  * Grounds 100% of screens, JSONPath bindings, form validations, persona RBAC,
- * latency SLO hints, and blocked-API warnings directly in live Argus test data.
+ * latency SLO hints, and blocked-API warnings directly in live Qawire test data.
  */
 export class FrontendGuideBuilder {
   build(input: FrontendGuideBuildInput): FrontendGuide {

@@ -1,10 +1,10 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
-const API_KEY_STORAGE = 'argus_api_key';
+const API_KEY_STORAGE = 'qawire_api_key';
 
 function getStoredApiKey(): string {
   if (typeof window === 'undefined') return '';
   try {
-    return window.localStorage.getItem(API_KEY_STORAGE) || '';
+    return window.localStorage.getItem(API_KEY_STORAGE) || window.localStorage.getItem('argus_api_key') || '';
   } catch {
     return '';
   }
@@ -45,7 +45,7 @@ export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): 
   });
 
   if (res.status === 401 && typeof window !== 'undefined') {
-    const entered = window.prompt('Argus API Key required (ARGUS_API_KEY):', '');
+    const entered = window.prompt('Qawire API Key required (QAWIRE_API_KEY):', '');
     if (entered && entered.trim()) {
       const trimmed = entered.trim();
       saveStoredApiKey(trimmed);

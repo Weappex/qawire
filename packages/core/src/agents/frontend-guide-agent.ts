@@ -2,7 +2,7 @@ import {
   AiScreenEnrichmentSchema,
   type FrontendGuide,
   type FrontendScreen,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { LLMClient } from './llm-client.js';
 import { FrontendGuideBuilder } from '../reporting/frontend-guide-builder.js';
 

@@ -21,7 +21,7 @@ import {
   Check,
   Power,
 } from 'lucide-react';
-import { buildScenarioHierarchy } from '@argus/shared';
+import { buildScenarioHierarchy } from '@qawire/shared';
 import {
   getCategoryBadgeClass,
   getMethodBadgeClass,

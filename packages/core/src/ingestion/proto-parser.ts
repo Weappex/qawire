@@ -10,7 +10,7 @@ import {
   type GrpcInspectRequest,
   type GrpcMethodDescriptor,
   type GrpcServiceDescriptor,
-} from '@argus/shared';
+} from '@qawire/shared';
 
 const PROTO_LOADER_OPTIONS: protoLoader.Options = {
   keepCase: true,
@@ -372,7 +372,7 @@ function extractServicesFromPackageDefinition(
 
 async function withTempProtoFile<T>(protoContent: string, fn: (filePath: string) => T | Promise<T>): Promise<T> {
   assertSafeProtoContent(protoContent);
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'argus-proto-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qawire-proto-'));
   const filePath = path.join(tmpDir, 'service.proto');
   try {
     fs.writeFileSync(filePath, protoContent, 'utf8');

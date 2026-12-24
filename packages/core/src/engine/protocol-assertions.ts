@@ -2,7 +2,7 @@ import {
   extractJsonPath,
   type ProtocolAssertion,
   type ProtocolAssertionResult,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { SafeExpressionEvaluator } from './expression-evaluator.js';
 
 /**

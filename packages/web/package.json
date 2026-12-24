@@ -1,5 +1,5 @@
 {
-  "name": "@argus/web",
+  "name": "@qawire/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@argus/shared": "workspace:*",
+    "@qawire/shared": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
     "next": "^15.1.7",

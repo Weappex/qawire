@@ -9,8 +9,8 @@ import {
   testScenarios,
   testRuns,
 } from '../db/schema.js';
-import { AnalyzerAgent, ExecutionEngine, HealthScoreCalculator } from '@argus/core';
-import { CreateEndpointSchema, createId, TestScenario } from '@argus/shared';
+import { AnalyzerAgent, ExecutionEngine, HealthScoreCalculator } from '@qawire/core';
+import { CreateEndpointSchema, createId, TestScenario } from '@qawire/shared';
 import { getActiveExecutionSettings, persistRunExecutionResults } from '../services/analysis.service.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { isRunCancelled, clearRunCancellation } from '../services/run-registry.js';

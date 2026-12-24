@@ -28,7 +28,7 @@ import type {
   FrontendGuideSummary,
   FrontendScreen,
   FrontendTargetStack,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { api } from '@/lib/api';
 import { getMethodBadgeClass } from '@/components/ui/badges';
 import { LiveAppPrototype } from './live-app-prototype';
@@ -529,7 +529,7 @@ export function FrontendGuideTab({
             No Frontend Implementation Guide Generated Yet
           </h3>
           <p className="text-xs text-slate-400 max-w-xl mx-auto">
-            Argus turns your live test results into visual screen wireframes, clickable button maps,
+            Qawire turns your live test results into visual screen wireframes, clickable button maps,
             validated forms with dropdown lookups, and ready-to-paste {targetStack} code.
           </p>
           <button

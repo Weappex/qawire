@@ -1,4 +1,4 @@
-import { BlueprintEndpoint, BlueprintField } from '@argus/shared';
+import { BlueprintEndpoint, BlueprintField } from '@qawire/shared';
 
 export type SpecDriftChangeType =
   | 'endpoint_removed'

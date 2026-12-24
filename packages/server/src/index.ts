@@ -17,7 +17,7 @@ async function main() {
   await initializeDatabase();
   console.log('✅ SQLite database initialized.');
 
-  if (process.env.ARGUS_AUTO_PRUNE === 'true') {
+  if (process.env.QAWIRE_AUTO_PRUNE === 'true') {
     const pruned = await pruneStaleExecutionData();
     console.log('🧹 Auto-prune completed:', pruned);
   }
@@ -45,7 +45,7 @@ async function main() {
 
   try {
     await app.listen({ port, host });
-    console.log(`🚀 Argus Server running at http://${host}:${port}`);
+    console.log(`🚀 Qawire Server running at http://${host}:${port}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);

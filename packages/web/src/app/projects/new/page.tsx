@@ -127,7 +127,7 @@ export default function NewProjectPage() {
         authConfig: buildAuthConfig(),
         config: {
           executionProfile,
-          dataSignaturePrefix: 'argus_test_',
+          dataSignaturePrefix: 'qawire_test_',
           timeout: 30000,
           rateLimit: 10,
           retries: 2,
@@ -151,7 +151,7 @@ export default function NewProjectPage() {
     postman: { label: 'Postman Collection v2.1 JSON', placeholder: 'Paste Postman collection JSON...', multiline: true },
     code: { label: 'Local Source Code Directory Path', placeholder: '/home/user/projects/my-backend-api' },
     graphql: { label: 'GraphQL SDL or Introspection JSON', placeholder: 'type Query { products: [Product] }', multiline: true },
-    blueprint: { label: 'Argus Blueprint JSON', placeholder: 'Paste Argus Blueprint JSON...', multiline: true },
+    blueprint: { label: 'Qawire Blueprint JSON', placeholder: 'Paste Qawire Blueprint JSON...', multiline: true },
     natural_language: {
       label: 'Natural Language API Description',
       placeholder: 'E-commerce API with auth, products, cart, and orders checkout',

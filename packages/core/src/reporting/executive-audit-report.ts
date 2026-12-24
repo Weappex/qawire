@@ -1,4 +1,4 @@
-import type { ExecutiveAuditReportOptions } from '@argus/shared';
+import type { ExecutiveAuditReportOptions } from '@qawire/shared';
 
 export interface ExecutiveRestSummary {
   runId: string;
@@ -145,7 +145,7 @@ export class ExecutiveAuditReportWriter {
     const accent = safeAccentColor(input.options?.accentColor);
     const title = input.options?.reportTitle?.trim() || 'API Release Readiness & Security Audit';
     const clientName = input.options?.clientName?.trim() || input.project.name;
-    const auditorName = input.options?.auditorName?.trim() || 'Argus Quality Engineering';
+    const auditorName = input.options?.auditorName?.trim() || 'Qawire Quality Engineering';
     const generatedAt = input.generatedAt || new Date().toISOString();
     const verdict = computeVerdict(input);
 
@@ -417,7 +417,7 @@ export class ExecutiveAuditReportWriter {
     </section>` : ''}
 
     <footer>
-      <span>Generated locally by <strong>Argus</strong> &middot; Zero-Cloud On-Premise API Testing</span>
+      <span>Generated locally by <strong>Qawire</strong> &middot; Zero-Cloud On-Premise API Testing</span>
       <span>Project ID: <span class="mono">${escapeHtml(input.project.id)}</span></span>
     </footer>
   </div>

@@ -6,7 +6,7 @@ import type {
   ExpressionAssertion,
   FieldTypeAssertion,
   HttpMethod,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { LLMClient } from './llm-client.js';
 
 const ComposedFieldTypeSchema = z.object({
@@ -120,7 +120,7 @@ export class AssertionComposerAgent {
 
     let usedHeuristic = false;
     const raw = await this.llm.generateStructured({
-      system: `You are Argus AI Assertion Architect. Convert the user's natural-language testing requirement (Arabic or English) into concrete API test assertions for the target endpoint.
+      system: `You are Qawire AI Assertion Architect. Convert the user's natural-language testing requirement (Arabic or English) into concrete API test assertions for the target endpoint.
 
 You MUST return a single JSON object matching this EXACT schema:
 {
@@ -222,7 +222,7 @@ ${projectEndpoints.length > 0 ? `Other Project Endpoints (for optional cross-end
     let usedHeuristic = false;
 
     const raw = await this.llm.generateStructured({
-      system: `You are Argus API Schema Analyst. Infer the most likely JSON response fields returned by the given API endpoint on HTTP 2xx success.
+      system: `You are Qawire API Schema Analyst. Infer the most likely JSON response fields returned by the given API endpoint on HTTP 2xx success.
 
 Return ONLY a JSON object with this exact shape:
 {

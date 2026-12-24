@@ -4,7 +4,7 @@ import {
   createId,
   extractFieldsFromResponseSchema,
   type FieldTypeAssertion,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { DataAgent } from './data-agent.js';
 import { SecurityAgent } from './security-agent.js';
 import { extractEntityFromEndpointPath, interpolateEndpointPathWithState, configureAuthScenarioState } from '../engine/state-machine.js';

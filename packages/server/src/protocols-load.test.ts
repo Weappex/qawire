@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const tempDbPath = path.join(
   os.tmpdir(),
-  `argus-proto-load-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`
+  `qawire-proto-load-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`
 );
 process.env.DATABASE_PATH = tempDbPath;
 process.env.NODE_ENV = 'test';
@@ -46,7 +46,7 @@ function decodeWsClientFrame(buf: Buffer): { opcode: number; text: string } | nu
   return { opcode, text: data.toString('utf8') };
 }
 
-describe('Argus Protocols & Load Testing REST/SSE API', () => {
+describe('Qawire Protocols & Load Testing REST/SSE API', () => {
   let app: FastifyInstance;
   let serverUrl: string;
   let projectId: string;

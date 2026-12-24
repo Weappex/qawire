@@ -1325,7 +1325,7 @@ export function ProjectSettingsModal({
                 <div>
                   <h4 className="text-xs font-medium text-slate-200">Two-Persona BOLA / IDOR Engine (User B)</h4>
                   <p className="text-[11px] text-slate-500">
-                    Configure secondary credentials. Argus replays User A&apos;s created IDs as User B and flags any 200 OK cross-tenant leak.
+                    Configure secondary credentials. Qawire replays User A&apos;s created IDs as User B and flags any 200 OK cross-tenant leak.
                   </p>
                 </div>
 

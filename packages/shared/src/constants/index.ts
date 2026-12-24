@@ -1,7 +1,7 @@
 export const DEFAULT_RATE_LIMIT = 5; // requests per second
 export const DEFAULT_TIMEOUT_MS = 30000;
 export const DEFAULT_MAX_RETRIES = 2;
-export const DEFAULT_DATA_SIGNATURE_PREFIX = 'argus_test_';
+export const DEFAULT_DATA_SIGNATURE_PREFIX = 'qawire_test_';
 
 export const HTTP_STATUS = {
   OK: 200,

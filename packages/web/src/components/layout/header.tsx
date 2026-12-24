@@ -53,7 +53,7 @@ export function Header() {
             href="/"
             className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors font-medium"
           >
-            Argus
+            Qawire
           </Link>
           <span className="text-zinc-300 dark:text-zinc-600">/</span>
           <span className="text-zinc-900 dark:text-zinc-100 font-semibold truncate">
@@ -68,7 +68,7 @@ export function Header() {
             }`}
           />
           <span className="text-zinc-500 dark:text-zinc-400 text-[10px] uppercase font-medium">
-            Argus Engine
+            Qawire Engine
           </span>
           <span
             className={

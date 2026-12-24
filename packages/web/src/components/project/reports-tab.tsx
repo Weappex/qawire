@@ -24,7 +24,7 @@ import {
   Award,
   Lock,
 } from 'lucide-react';
-import type { ReportControllerGroup } from '@argus/shared';
+import type { ReportControllerGroup } from '@qawire/shared';
 import { api } from '@/lib/api';
 import {
   getCategoryBadgeClass,
@@ -605,7 +605,7 @@ export function ReportsTab({ projectId, baseUrl = '', runs, reports, onOpenCompa
                     </a>
                     <a
                       href={`${exportBase}?format=markdown`}
-                      download={`argus-report-${r.id}.md`}
+                      download={`qawire-report-${r.id}.md`}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-slate-700 text-slate-300 border border-border text-xs font-semibold transition-colors"
                     >
                       <Download className="h-3.5 w-3.5" /> Markdown
@@ -613,7 +613,7 @@ export function ReportsTab({ projectId, baseUrl = '', runs, reports, onOpenCompa
                     {canExportJunit ? (
                       <a
                         href={`${exportBase}?format=junit`}
-                        download={`argus-junit-${r.id}.xml`}
+                        download={`qawire-junit-${r.id}.xml`}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-slate-700 text-slate-300 border border-border text-xs font-semibold transition-colors"
                       >
                         <Download className="h-3.5 w-3.5" /> JUnit XML
@@ -629,7 +629,7 @@ export function ReportsTab({ projectId, baseUrl = '', runs, reports, onOpenCompa
                     )}
                     <a
                       href={`${exportBase}?format=json`}
-                      download={`argus-data-${r.id}.json`}
+                      download={`qawire-data-${r.id}.json`}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-slate-700 text-slate-300 border border-border text-xs font-semibold transition-colors"
                     >
                       <Download className="h-3.5 w-3.5" /> JSON

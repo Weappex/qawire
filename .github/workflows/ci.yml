@@ -1,4 +1,4 @@
-name: Argus CI
+name: Qawire CI
 
 on:
   pull_request:
@@ -30,9 +30,9 @@ jobs:
 
       - name: Run unit and integration tests
         run: |
-          pnpm --filter @argus/core test
-          pnpm --filter @argus/mcp test
-          pnpm --filter @argus/server test
+          pnpm --filter @qawire/core test
+          pnpm --filter @qawire/mcp test
+          pnpm --filter @qawire/server test
 
       - name: Build Docker image
-        run: docker build -t argus:ci .
+        run: docker build -t qawire:ci .

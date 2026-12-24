@@ -1,4 +1,4 @@
-export interface ArgusClientConfig {
+export interface QawireClientConfig {
   baseUrl?: string;
   apiKey?: string;
 }
@@ -22,13 +22,13 @@ function normalizePersonas(personas?: any[]): any[] | undefined {
   });
 }
 
-export class ArgusApiClient {
+export class QawireApiClient {
   private baseUrl: string;
   private apiKey: string;
 
-  constructor(config: ArgusClientConfig = {}) {
-    this.baseUrl = (config.baseUrl || process.env.ARGUS_SERVER_URL || 'http://localhost:4700').replace(/\/$/, '');
-    this.apiKey = (config.apiKey || process.env.ARGUS_API_KEY || '').trim();
+  constructor(config: QawireClientConfig = {}) {
+    this.baseUrl = (config.baseUrl || process.env.QAWIRE_SERVER_URL || process.env.ARGUS_SERVER_URL || 'http://localhost:4700').replace(/\/$/, '');
+    this.apiKey = (config.apiKey || process.env.QAWIRE_API_KEY || process.env.ARGUS_API_KEY || '').trim();
   }
 
   private async fetchWithDiagnostics(
@@ -48,7 +48,7 @@ export class ArgusApiClient {
       if (err?.name === 'AbortError') {
         const secs = timeoutMs ? Math.round(timeoutMs / 1000) : 0;
         throw new Error(
-          `Argus Server request timed out after ${secs}s (${url}). Try scoping with endpointFilter/controllerFilter.`
+          `Qawire Server request timed out after ${secs}s (${url}). Try scoping with endpointFilter/controllerFilter.`
         );
       }
       const code = err?.cause?.code || err?.code || '';
@@ -59,7 +59,7 @@ export class ArgusApiClient {
         msg.toLowerCase().includes('network')
       ) {
         throw new Error(
-          `Argus Server is unreachable at ${this.baseUrl}. Make sure the Argus server is running on ${this.baseUrl} (e.g. 'pnpm --filter @argus/server dev' or 'argus serve') and retry.`
+          `Qawire Server is unreachable at ${this.baseUrl}. Make sure the Qawire server is running on ${this.baseUrl} (e.g. 'pnpm --filter @qawire/server dev' or 'qawire serve') and retry.`
         );
       }
       throw err;
@@ -99,7 +99,7 @@ export class ArgusApiClient {
 
     if (!res.ok) {
       const msg = json?.error?.message || json?.error || json?.message || `HTTP ${res.status}: ${res.statusText}`;
-      throw new Error(`Argus Server Error: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
+      throw new Error(`Qawire Server Error: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
     }
 
     return (json?.data !== undefined ? json.data : json) as T;
@@ -282,7 +282,7 @@ export class ArgusApiClient {
       return raced;
     }
 
-    // Suite is still running after 45s — look up the active runId so the agent can poll via argus_get_results
+    // Suite is still running after 45s — look up the active runId so the agent can poll via qawire_get_results
     const runs = await this.request<any[]>(`/api/projects/${projectId}/runs`).catch(() => []);
     const activeRun = Array.isArray(runs) ? runs[0] : undefined;
     return {

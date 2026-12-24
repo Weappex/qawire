@@ -181,7 +181,7 @@ export function ProtocolsTab({ projectId, baseUrl, toast, requestConfirm }: Prot
   const [grpcMethod, setGrpcMethod] = useState('SayHello');
   const [grpcCallType, setGrpcCallType] = useState<'unary' | 'server_stream' | 'client_stream' | 'bidi_stream'>('unary');
   const [grpcMetadataText, setGrpcMetadataText] = useState('{}');
-  const [grpcRequestText, setGrpcRequestText] = useState('{\n  "name": "Argus"\n}');
+  const [grpcRequestText, setGrpcRequestText] = useState('{\n  "name": "Qawire"\n}');
   const [grpcExpectedCode, setGrpcExpectedCode] = useState(0);
   const [grpcAssertions, setGrpcAssertions] = useState<
     Array<{ path: string; operator: 'exists' | 'equals' | 'contains' | 'regex' | 'expression' | 'json_type'; expected: string; expression: string }>

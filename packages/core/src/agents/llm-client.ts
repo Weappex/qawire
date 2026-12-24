@@ -177,12 +177,12 @@ export class LLMClient {
       }
 
       this.lastErrorMessage = `${this.config.provider}/${this.config.model} returned non-JSON payload`;
-      console.warn(`[Argus LLMClient] ${this.lastErrorMessage}, falling back to heuristic.`);
+      console.warn(`[Qawire LLMClient] ${this.lastErrorMessage}, falling back to heuristic.`);
       return await params.heuristicFallback();
     } catch (err: any) {
       const causeCode = err?.cause?.code ? ` (${err.cause.code})` : '';
       this.lastErrorMessage = `${this.config.provider}/${this.config.model}: ${err?.message || err}${causeCode}`;
-      console.warn(`[Argus LLMClient] ${this.lastErrorMessage}`);
+      console.warn(`[Qawire LLMClient] ${this.lastErrorMessage}`);
       return await params.heuristicFallback();
     }
   }

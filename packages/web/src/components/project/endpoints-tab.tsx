@@ -30,7 +30,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { buildScenarioHierarchy } from '@argus/shared';
+import { buildScenarioHierarchy } from '@qawire/shared';
 import { api } from '@/lib/api';
 import { buildCurlCommand } from '@/lib/curl';
 import {

@@ -6,8 +6,8 @@ import {
   extractFieldsFromSampleBody,
   type DiscoveredFieldDescriptor,
   type FieldValueType,
-} from '@argus/shared';
-import { AssertionComposerAgent, LLMClient } from '@argus/core';
+} from '@qawire/shared';
+import { AssertionComposerAgent, LLMClient } from '@qawire/core';
 import { db } from '../db/index.js';
 import { testResults, manualRequests } from '../db/schema.js';
 import { getActiveLLMConfig } from './analysis.service.js';

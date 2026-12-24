@@ -1,6 +1,6 @@
 import fs from 'fs';
 import chalk from 'chalk';
-import { GrpcRunner, ProtoParser } from '@argus/core';
+import { GrpcRunner, ProtoParser } from '@qawire/core';
 
 function parseMeta(items: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};

@@ -48,7 +48,7 @@ import {
   ScenarioFormState,
   SingleScenarioResultModal,
 } from '@/components/project/modals/scenario-modals';
-import { parseStatusExpectationInput, formatStatusExpectationInput } from '@argus/shared';
+import { parseStatusExpectationInput, formatStatusExpectationInput } from '@qawire/shared';
 
 const SHOW_FRONTEND_GUIDE_TAB = process.env.NEXT_PUBLIC_ENABLE_FRONTEND_GUIDE === 'true';
 
@@ -834,7 +834,7 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
     return (
       <div className="p-12 text-center">
         <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent mb-3" />
-        <p className="text-sm text-slate-400">Loading Argus blueprint...</p>
+        <p className="text-sm text-slate-400">Loading Qawire blueprint...</p>
       </div>
     );
   }

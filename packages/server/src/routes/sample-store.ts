@@ -18,7 +18,7 @@ export const sampleStoreRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({
       openapi: '3.0.0',
       info: {
-        title: 'Argus Live E-Commerce Store API',
+        title: 'Qawire Live E-Commerce Store API',
         version: '1.0.0',
         description: 'Live interactive e-commerce API for testing discovery, validation probing, and business flow DAGs.',
       },
@@ -166,7 +166,7 @@ export const sampleStoreRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const userId = `usr_${Date.now().toString(36)}`;
-    const token = `argus_tok_${Buffer.from(email).toString('base64')}`;
+    const token = `qawire_tok_${Buffer.from(email).toString('base64')}`;
 
     registeredUsers.set(email.toLowerCase(), { id: userId, username, email, password, token });
 
@@ -196,7 +196,7 @@ export const sampleStoreRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(400).send({ success: false, error: 'Validation Error', message: 'password is required' });
     }
 
-    const token = `argus_tok_${Buffer.from(email).toString('base64')}`;
+    const token = `qawire_tok_${Buffer.from(email).toString('base64')}`;
     return reply.send({
       success: true,
       data: {

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { FrontendGuide, FrontendScreen } from '@argus/shared';
+import type { FrontendGuide, FrontendScreen } from '@qawire/shared';
 
 function escapeHtml(str: string): string {
   if (!str) return '';
@@ -372,7 +372,7 @@ export class FrontendGuideWriter {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Argus Frontend Guide — ${escapeHtml(guide.projectName)}</title>
+  <title>Qawire Frontend Guide — ${escapeHtml(guide.projectName)}</title>
   <style>
     :root { --bg:#090d16; --panel:#0f172a; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --pass:#34d399; --warn:#fbbf24; --fail:#fb7185; }
     * { box-sizing:border-box; }
@@ -440,7 +440,7 @@ export class FrontendGuideWriter {
 </head>
 <body>
   <aside>
-    <div class="brand">ARGUS FRONTEND GUIDE</div>
+    <div class="brand">QAWIRE FRONTEND GUIDE</div>
     <input class="search-box" type="search" placeholder="Filter screens..." oninput="filterScreens(this.value)" />
     <div class="filter-pills">
       <button type="button" class="filter-pill active" onclick="setReadinessFilter('all', this)">All</button>

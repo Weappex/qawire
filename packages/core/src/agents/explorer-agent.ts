@@ -1,4 +1,4 @@
-import { BlueprintEndpoint, createId } from '@argus/shared';
+import { BlueprintEndpoint, createId } from '@qawire/shared';
 import { LLMClient } from './llm-client.js';
 import { z } from 'zod';
 
@@ -38,7 +38,7 @@ export class ExplorerAgent {
         ? this.heuristicGroup(endpoints)
         : await this.llm.generateStructured({
             system:
-              'You are Argus Explorer Agent. Group the provided API endpoints into logical domain resources (e.g. Auth, Products, Users, Cart, Orders). Identify primary entity ID path parameters.',
+              'You are Qawire Explorer Agent. Group the provided API endpoints into logical domain resources (e.g. Auth, Products, Users, Cart, Orders). Identify primary entity ID path parameters.',
             prompt: `Analyze these endpoints:\n${JSON.stringify(
               endpoints.map((e) => ({ path: e.path, method: e.method, summary: e.summary })),
               null,

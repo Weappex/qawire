@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import type { ProtocolType } from '@argus/shared';
+import type { ProtocolType } from '@qawire/shared';
 import { protocolService } from '../services/protocol.service.js';
 
 function handleServiceError(err: any, reply: any) {

@@ -2,7 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { db } from '../db/index.js';
 import { projects } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { AgentOrchestrator } from '@argus/core';
+import { AgentOrchestrator } from '@qawire/core';
 import {
   getActiveLLMConfig,
   buildProjectBlueprint,

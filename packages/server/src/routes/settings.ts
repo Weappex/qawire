@@ -2,7 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { settings } from '../db/schema.js';
-import { Settings, UpdateSettingsSchema } from '@argus/shared';
+import { Settings, UpdateSettingsSchema } from '@qawire/shared';
 import { pruneStaleExecutionData } from '../services/retention.service.js';
 import {
   decryptSettingsSecrets,

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
-import { signLicensePayload } from '@argus/core';
+import { signLicensePayload } from '@qawire/core';
 import { buildApp } from './app.js';
 import { db } from './db/index.js';
 import { initializeDatabase } from './db/init.js';
@@ -22,10 +22,10 @@ describe('Open-Core Licensing, Feature Gates, Executive Report & 1-Click Demo', 
   });
 
   beforeAll(async () => {
-    prevPublicKey = process.env.ARGUS_LICENSE_PUBLIC_KEY;
-    prevLicenseKey = process.env.ARGUS_LICENSE_KEY;
-    process.env.ARGUS_LICENSE_PUBLIC_KEY = publicKey;
-    delete process.env.ARGUS_LICENSE_KEY;
+    prevPublicKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    prevLicenseKey = process.env.QAWIRE_LICENSE_KEY;
+    process.env.QAWIRE_LICENSE_PUBLIC_KEY = publicKey;
+    delete process.env.QAWIRE_LICENSE_KEY;
 
     await initializeDatabase();
     await db.delete(settings).where(inArray(settings.key, ['license', 'license_trial']));
@@ -79,10 +79,10 @@ describe('Open-Core Licensing, Feature Gates, Executive Report & 1-Click Demo', 
     for (const pid of createdProjectIds) {
       await db.delete(projects).where(eq(projects.id, pid));
     }
-    if (prevPublicKey === undefined) delete process.env.ARGUS_LICENSE_PUBLIC_KEY;
-    else process.env.ARGUS_LICENSE_PUBLIC_KEY = prevPublicKey;
-    if (prevLicenseKey === undefined) delete process.env.ARGUS_LICENSE_KEY;
-    else process.env.ARGUS_LICENSE_KEY = prevLicenseKey;
+    if (prevPublicKey === undefined) delete process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    else process.env.QAWIRE_LICENSE_PUBLIC_KEY = prevPublicKey;
+    if (prevLicenseKey === undefined) delete process.env.QAWIRE_LICENSE_KEY;
+    else process.env.QAWIRE_LICENSE_KEY = prevLicenseKey;
     await app.close();
   });
 
@@ -193,7 +193,7 @@ describe('Open-Core Licensing, Feature Gates, Executive Report & 1-Click Demo', 
     const first = await app.inject({ method: 'POST', url: '/api/projects/demo' });
     expect([200, 201]).toContain(first.statusCode);
     const data1 = JSON.parse(first.body).data;
-    expect(data1.project.name).toBe('Argus Live Demo Store');
+    expect(data1.project.name).toBe('Qawire Live Demo Store');
     expect(data1.endpointsCount).toBeGreaterThan(0);
     if (!data1.reused) {
       createdProjectIds.push(data1.project.id);

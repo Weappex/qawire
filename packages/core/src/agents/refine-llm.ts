@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TestScenario } from '@argus/shared';
+import type { TestScenario } from '@qawire/shared';
 import type { LLMClient } from './llm-client.js';
 import type { RefineFinding } from './refine-agent.js';
 

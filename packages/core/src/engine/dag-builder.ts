@@ -1,4 +1,4 @@
-import { TestScenario } from '@argus/shared';
+import { TestScenario } from '@qawire/shared';
 
 export class DagBuilder {
   /**

@@ -7,9 +7,9 @@ import {
   type LicensePayload,
   type LicensePlan,
   type LicenseStatus,
-} from '@argus/shared';
+} from '@qawire/shared';
 
-export const DEFAULT_ARGUS_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
+export const DEFAULT_QAWIRE_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAU3gLu/igSdEA/BtLWvvS1N2bcmxrgk4wvGkPBfAsQGM=
 -----END PUBLIC KEY-----`;
 
@@ -32,10 +32,10 @@ function fromBase64Url(input: string): Buffer {
 }
 
 function getEffectivePublicKey(override?: string): string {
-  const envKey = process.env.ARGUS_LICENSE_PUBLIC_KEY;
+  const envKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY || process.env.ARGUS_LICENSE_PUBLIC_KEY;
   if (override && override.trim()) return override.trim();
   if (envKey && envKey.trim()) return envKey.replace(/\\n/g, '\n').trim();
-  return DEFAULT_ARGUS_PUBLIC_KEY_PEM;
+  return DEFAULT_QAWIRE_PUBLIC_KEY_PEM;
 }
 
 export function getPlanEntitlements(
@@ -80,7 +80,7 @@ export function getPlanEntitlements(
 export function signLicensePayload(payload: LicensePayload, privateKeyPem: string): string {
   const validated = LicensePayloadSchema.parse(payload);
   const encodedPayload = toBase64Url(Buffer.from(JSON.stringify(validated), 'utf8'));
-  const signingInput = `ARGUS1.${encodedPayload}`;
+  const signingInput = `QAWIRE1.${encodedPayload}`;
   const sig = crypto.sign(null, Buffer.from(signingInput, 'utf8'), privateKeyPem);
   return `${signingInput}.${toBase64Url(sig)}`;
 }
@@ -97,17 +97,18 @@ export function verifyLicenseKey(
 } {
   const trimmed = (token || '').trim();
   const parts = trimmed.split('.');
-  if (parts.length !== 3 || parts[0] !== 'ARGUS1') {
+  const prefix = parts[0];
+  if (parts.length !== 3 || (prefix !== 'QAWIRE1' && prefix !== 'ARGUS1')) {
     return {
       valid: false,
       expired: false,
       daysRemaining: null,
-      error: 'Invalid license key format (expected ARGUS1.<payload>.<signature>).',
+      error: 'Invalid license key format (expected QAWIRE1.<payload>.<signature>).',
     };
   }
 
   const [, encodedPayload, encodedSig] = parts;
-  const signingInput = `ARGUS1.${encodedPayload}`;
+  const signingInput = `${prefix}.${encodedPayload}`;
   const publicKeyPem = getEffectivePublicKey(options?.publicKeyPem);
 
   try {

@@ -225,17 +225,17 @@ html.light ::-webkit-scrollbar-thumb:hover {
 
 @layer components {
   /* Theme-aware Reusable Primitives */
-  .argus-brand-mark {
+  .qawire-brand-mark {
     background: var(--accent);
     color: var(--accent-fg);
     border: 1px solid var(--accent);
   }
-  .argus-nav-active {
+  .qawire-nav-active {
     background: var(--accent-soft);
     color: var(--accent-soft-fg);
     border: 1px solid var(--accent-border);
   }
-  .argus-kpi-icon {
+  .qawire-kpi-icon {
     background: var(--bg-surface-elevated);
     border: 1px solid var(--border-subtle);
     color: var(--text-muted);
@@ -505,7 +505,7 @@ html.dark :is(
   .bg-slate-900\/80,
   .bg-slate-900\/90,
   .bg-slate-900\/95
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #111114;
 }
 
@@ -523,7 +523,7 @@ html.dark :is(
   .bg-slate-950\/70,
   .bg-slate-950\/80,
   .bg-slate-950\/90
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #0c0c0e;
 }
 
@@ -532,7 +532,7 @@ html.dark :is(
   .bg-slate-800\/70,
   .bg-slate-800\/80,
   .bg-slate-700\/60
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #18181b;
 }
 
@@ -547,7 +547,7 @@ html.dark :is(
   .border-white\/\[0\.06\],
   .border-white\/\[0\.07\],
   .border-white\/\[0\.08\]
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   border-color: #27272a;
 }
 
@@ -557,7 +557,7 @@ html.dark :is(
   .border-slate-700\/80,
   .border-white\/15,
   .border-white\/20
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   border-color: #3f3f46;
 }
 
@@ -567,7 +567,7 @@ html.dark :is(
   .divide-slate-800\/80,
   .divide-white\/5,
   .divide-white\/\[0\.04\]
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) > :not([hidden]) ~ :not([hidden]) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) > :not([hidden]) ~ :not([hidden]) {
   border-color: #27272a;
 }
 
@@ -658,7 +658,7 @@ html.light :is(
   .bg-slate-900\/80,
   .bg-slate-900\/90,
   .bg-slate-900\/95
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #ffffff;
 }
 
@@ -682,7 +682,7 @@ html.light :is(
   .bg-black\/30,
   .bg-black\/35,
   .bg-black\/40
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #fafafa;
 }
 
@@ -703,7 +703,7 @@ html.light :is(
   .bg-black\/20,
   .bg-black\/30,
   .bg-black\/40
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #f4f4f5;
 }
 
@@ -712,7 +712,7 @@ html.light :is(
   .bg-slate-800\/70,
   .bg-slate-800\/80,
   .bg-slate-700\/60
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #f4f4f5;
 }
 
@@ -720,7 +720,7 @@ html.light :is(
   .bg-white\/\[0\.02\],
   .bg-white\/\[0\.03\],
   .bg-white\/\[0\.04\]
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: rgba(9, 9, 11, 0.03);
 }
 
@@ -736,7 +736,7 @@ html.light :is(
   .border-white\/\[0\.06\],
   .border-white\/\[0\.07\],
   .border-white\/\[0\.08\]
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   border-color: #e4e4e7;
 }
 
@@ -746,7 +746,7 @@ html.light :is(
   .border-slate-700\/80,
   .border-white\/15,
   .border-white\/20
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   border-color: #d4d4d8;
 }
 
@@ -756,30 +756,30 @@ html.light :is(
   .divide-slate-800\/80,
   .divide-white\/5,
   .divide-white\/\[0\.04\]
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) > :not([hidden]) ~ :not([hidden]) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) > :not([hidden]) ~ :not([hidden]) {
   border-color: #e4e4e7;
 }
 
 /* Typography hierarchy (Light) */
-html.light .text-white:not(.keep-white-text):not(.keep-white-text *):not(.argus-brand-mark):not(.argus-brand-mark *):not(.btn-primary):not(.btn-primary *):not(.btn-cyber):not(.btn-cyber *):not(.bg-primary):not(.bg-sky-500):not(.bg-sky-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-amber-600):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+html.light .text-white:not(.keep-white-text):not(.keep-white-text *):not(.qawire-brand-mark):not(.qawire-brand-mark *):not(.btn-primary):not(.btn-primary *):not(.btn-cyber):not(.btn-cyber *):not(.bg-primary):not(.bg-sky-500):not(.bg-sky-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-amber-600):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #09090b;
 }
-html.light .text-slate-100:not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+html.light .text-slate-100:not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #09090b;
 }
-html.light .text-slate-200:not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+html.light .text-slate-200:not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #18181b;
 }
-html.light .text-slate-300:not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+html.light .text-slate-300:not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #3f3f46;
 }
-html.light .text-slate-400:not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+html.light .text-slate-400:not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #52525b;
 }
-html.light .text-slate-500:not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+html.light .text-slate-500:not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #71717a;
 }
-html.light .placeholder-slate-500:not(.argus-preview-isolated):not(.argus-preview-isolated *)::placeholder {
+html.light .placeholder-slate-500:not(.qawire-preview-isolated):not(.qawire-preview-isolated *)::placeholder {
   color: #a1a1aa;
 }
 
@@ -791,7 +791,7 @@ html.light :is(
   .text-sky-300\/90,
   .text-sky-400,
   .text-\[\#38BDF8\]
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #0369a1;
 }
 html.light :is(
@@ -801,7 +801,7 @@ html.light :is(
   .text-emerald-300\/90,
   .text-emerald-400,
   .text-emerald-400\/80
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #047857;
 }
 html.light :is(
@@ -809,7 +809,7 @@ html.light :is(
   .text-rose-300,
   .text-rose-300\/90,
   .text-rose-400
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #be123c;
 }
 html.light :is(
@@ -817,20 +817,20 @@ html.light :is(
   .text-amber-200\/90,
   .text-amber-300,
   .text-amber-400
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #b45309;
 }
 html.light :is(
   .text-indigo-200,
   .text-indigo-300,
   .text-indigo-400
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #4338ca;
 }
 html.light :is(
   .text-violet-300,
   .text-purple-400
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #6d28d9;
 }
 
@@ -849,7 +849,7 @@ html.light :is(
   .hover\:bg-white\/\[0\.07\]:hover,
   .hover\:bg-white\/\[0\.08\]:hover,
   .hover\:bg-white\/\[0\.1\]:hover
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   background-color: #f4f4f5;
 }
 
@@ -857,14 +857,14 @@ html.light :is(
   .hover\:text-white:hover,
   .hover\:text-slate-100:hover,
   .hover\:text-slate-200:hover
-):not(.btn-primary):not(.btn-cyber):not(.bg-primary):not(.bg-rose-500):not(.bg-rose-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.btn-primary):not(.btn-cyber):not(.bg-primary):not(.bg-rose-500):not(.bg-rose-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   color: #09090b;
 }
 
 html.light :is(
   .hover\:border-slate-700\/70:hover,
   .hover\:border-slate-700\/80:hover
-):not(.argus-preview-isolated):not(.argus-preview-isolated *) {
+):not(.qawire-preview-isolated):not(.qawire-preview-isolated *) {
   border-color: #a1a1aa;
 }
 

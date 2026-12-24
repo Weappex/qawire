@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { ApiBlueprint, BlueprintEndpoint, BlueprintField, HttpMethod, createId } from '@argus/shared';
+import { ApiBlueprint, BlueprintEndpoint, BlueprintField, HttpMethod, createId } from '@qawire/shared';
 
 export type SupportedFramework = 'express' | 'nestjs' | 'fastapi' | 'aspnet' | 'django-rest';
 

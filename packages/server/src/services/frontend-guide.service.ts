@@ -18,7 +18,7 @@ import {
   FrontendGuideWriter,
   LLMClient,
   retargetGuideStack,
-} from '@argus/core';
+} from '@qawire/core';
 import type {
   Field,
   FrontendGuide,
@@ -26,7 +26,7 @@ import type {
   FrontendTargetStack,
   GenerateFrontendGuideInput,
   ValidationRule,
-} from '@argus/shared';
+} from '@qawire/shared';
 import { getActiveLLMConfig } from './analysis.service.js';
 
 const guideBuilder = new FrontendGuideBuilder();

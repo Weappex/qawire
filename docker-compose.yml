@@ -1,30 +1,30 @@
 services:
-  argus:
-    image: ghcr.io/weappex/argus:latest
+  qawire:
+    image: ghcr.io/weappex/qawire:latest
     # To build from source instead, uncomment: build: .
-    container_name: argus
+    container_name: qawire
     ports:
-      - "4700:4700"   # Argus Fastify API Server
-      - "3005:3005"   # Argus Next.js Web UI
+      - "4700:4700"   # Qawire Fastify API Server
+      - "3005:3005"   # Qawire Next.js Web UI
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - argus-data:/app/data
+      - qawire-data:/app/data
     environment:
       - NODE_ENV=production
       - PORT=4700
       - HOST=0.0.0.0
-      - DATABASE_PATH=/app/data/argus.db
+      - DATABASE_PATH=/app/data/qawire.db
       - NEXT_PUBLIC_API_URL=http://localhost:4700
-      # For shared/team production servers, set ARGUS_ALLOW_UNAUTHENTICATED=false and strong random secrets in .env
-      - ARGUS_ALLOW_UNAUTHENTICATED=${ARGUS_ALLOW_UNAUTHENTICATED:-true}
-      - ARGUS_API_KEY=${ARGUS_API_KEY:-}
-      - ARGUS_SECRET_KEY=${ARGUS_SECRET_KEY:-argus-local-dev-secret-change-in-prod}
+      # For shared/team production servers, set QAWIRE_ALLOW_UNAUTHENTICATED=false and strong random secrets in .env
+      - QAWIRE_ALLOW_UNAUTHENTICATED=${QAWIRE_ALLOW_UNAUTHENTICATED:-true}
+      - QAWIRE_API_KEY=${QAWIRE_API_KEY:-}
+      - QAWIRE_SECRET_KEY=${QAWIRE_SECRET_KEY:-qawire-local-dev-secret-change-in-prod}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3005,http://127.0.0.1:3005}
-      - ARGUS_BLOCK_PRIVATE_NETWORKS=${ARGUS_BLOCK_PRIVATE_NETWORKS:-false}
-      - ARGUS_WORKSPACE_ROOTS=${ARGUS_WORKSPACE_ROOTS:-}
+      - QAWIRE_BLOCK_PRIVATE_NETWORKS=${QAWIRE_BLOCK_PRIVATE_NETWORKS:-false}
+      - QAWIRE_WORKSPACE_ROOTS=${QAWIRE_WORKSPACE_ROOTS:-}
       - ENABLE_SAMPLE_STORE=${ENABLE_SAMPLE_STORE:-true}
-      - ARGUS_LICENSE_KEY=${ARGUS_LICENSE_KEY:-}
+      - QAWIRE_LICENSE_KEY=${QAWIRE_LICENSE_KEY:-}
       - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
@@ -35,5 +35,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  argus-data:
+  qawire-data:
 

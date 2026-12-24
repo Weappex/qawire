@@ -1,4 +1,4 @@
-import { TestResult, BlueprintEndpoint } from '@argus/shared';
+import { TestResult, BlueprintEndpoint } from '@qawire/shared';
 import { HealthScoreCalculator, HealthScoreBreakdown } from './health-score.js';
 
 export interface CoverageEntry {
@@ -50,7 +50,7 @@ export class SummaryGenerator {
     const passed = results.filter((r) => r.status === 'passed').length;
     const failed = results.filter((r) => r.status === 'failed').length;
 
-    let md = `# Argus API Intelligence & Test Report: ${projectName}\n\n`;
+    let md = `# Qawire API Intelligence & Test Report: ${projectName}\n\n`;
     md += `> **Execution Summary:** ${passed}/${total} passed (${health.passRate}%) | **Health Score:** ${health.score}/100 | **Duration:** ${(durationMs / 1000).toFixed(2)}s\n\n`;
 
     md += `## 1. Health Score Breakdown\n\n`;

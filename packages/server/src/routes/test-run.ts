@@ -10,8 +10,8 @@ import {
   flowSteps 
 } from '../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
-import { ExecutionEngine, HealthScoreCalculator, RegressionAnalyzer } from '@argus/core';
-import { createId, TestScenario } from '@argus/shared';
+import { ExecutionEngine, HealthScoreCalculator, RegressionAnalyzer } from '@qawire/core';
+import { createId, TestScenario } from '@qawire/shared';
 import { markRunCancelled, isRunCancelled, clearRunCancellation } from '../services/run-registry.js';
 import { getActiveExecutionSettings, persistRunExecutionResults } from '../services/analysis.service.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';

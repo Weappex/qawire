@@ -2,17 +2,19 @@ import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 export function getConfiguredApiKey(): string {
-  return (process.env.ARGUS_API_KEY || '').trim();
+  return (process.env.QAWIRE_API_KEY || process.env.ARGUS_API_KEY || '').trim();
 }
 
 export function assertProductionAuthConfig(): void {
+  const allowUnauth =
+    process.env.QAWIRE_ALLOW_UNAUTHENTICATED ?? process.env.ARGUS_ALLOW_UNAUTHENTICATED;
   if (
     process.env.NODE_ENV === 'production' &&
     !getConfiguredApiKey() &&
-    process.env.ARGUS_ALLOW_UNAUTHENTICATED !== 'true'
+    allowUnauth !== 'true'
   ) {
     throw new Error(
-      'ARGUS_API_KEY must be set when NODE_ENV=production (or set ARGUS_ALLOW_UNAUTHENTICATED=true explicitly for local-only use).'
+      'QAWIRE_API_KEY must be set when NODE_ENV=production (or set QAWIRE_ALLOW_UNAUTHENTICATED=true explicitly for local-only use).'
     );
   }
 }
@@ -70,7 +72,7 @@ export function registerAuthHook(app: FastifyInstance): void {
         success: false,
         error: {
           code: 'UNAUTHORIZED',
-          message: 'Invalid or missing Argus API key',
+          message: 'Invalid or missing Qawire API key',
         },
       });
     }

@@ -9,7 +9,7 @@ import { ArgusApiClient } from './client.js';
 
 const client = new ArgusApiClient();
 
-const ARGUS_MCP_INSTRUCTIONS = `Argus is an autonomous API Quality & Security Testing Platform with 32 Agent-Native Zero-LLM tools.
+const ARGUS_MCP_INSTRUCTIONS = `Argus is an autonomous API Quality & Security Testing Platform with 37 Agent-Native Zero-LLM tools.
 Argus MCP NEVER makes hidden external LLM/AI API calls — YOU (the calling AI Agent) are the intelligence layer with direct access to the codebase, DTOs, and domain rules. Argus handles deterministic scanning, baseline scenario generation, DAG execution, state chaining, assertion evaluation, mechanical Pass 1 self-healing, reporting, and live-grounded frontend blueprinting.
 
 Recommended Agent-Native End-to-End Workflow:

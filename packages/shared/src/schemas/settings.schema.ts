@@ -25,6 +25,7 @@ export const UpdateSettingsSchema = z.object({
   }).partial().optional(),
   ui: z.object({
     theme: z.enum(['light', 'dark', 'system']).optional(),
+    accent: z.enum(['mono', 'cobalt', 'emerald']).optional(),
     language: z.enum(['en', 'ar']).optional(),
     showRequestBodies: z.boolean().optional(),
     showResponseBodies: z.boolean().optional(),

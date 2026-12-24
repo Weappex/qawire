@@ -17,9 +17,12 @@ const THEME_BOOTSTRAP_SCRIPT = `
     var resolved = pref === 'system'
       ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
       : pref;
+    var storedAccent = window.localStorage.getItem('argus-accent');
+    var accent = (storedAccent === 'mono' || storedAccent === 'cobalt' || storedAccent === 'emerald') ? storedAccent : 'mono';
     var root = document.documentElement;
     root.classList.remove('light', 'dark');
     root.classList.add(resolved);
+    root.setAttribute('data-accent', accent);
     root.style.colorScheme = resolved;
   } catch (e) {}
 })();
@@ -31,11 +34,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className="dark" data-accent="mono" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
       </head>
-      <body className="flex h-screen w-screen overflow-hidden text-slate-900 dark:text-slate-100 antialiased selection:bg-sky-500/25 selection:text-sky-900 dark:selection:bg-sky-500/30 dark:selection:text-sky-100">
+      <body className="flex h-screen w-screen overflow-hidden text-zinc-900 dark:text-zinc-100 antialiased selection:bg-zinc-500/25 selection:text-zinc-900 dark:selection:bg-zinc-500/30 dark:selection:text-zinc-100">
         <ThemeProvider>
           <Sidebar />
           <div className="flex-1 flex flex-col min-w-0 overflow-hidden">

@@ -17,7 +17,7 @@ import {
   Route,
   FlaskConical,
   Activity,
-  Sparkles,
+  Play,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -85,11 +85,11 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6 animate-fade-in">
-      {/* NexusOps Page Header */}
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">API Control Center</h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 tracking-tight">API Control Center</h1>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             Connected API targets, discovered endpoints, multi-persona business flows, and live health telemetry.
           </p>
         </div>
@@ -101,7 +101,7 @@ export default function DashboardPage() {
             className="btn btn-secondary text-xs"
             title="Create and scan the built-in e-commerce sandbox in 1 click"
           >
-            <Sparkles className={`w-3.5 h-3.5 text-amber-400 ${launchingDemo ? 'animate-pulse' : ''}`} />
+            <Play className={`w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 ${launchingDemo ? 'animate-pulse' : ''}`} />
             <span>{launchingDemo ? 'Launching...' : 'Launch Live Demo'}</span>
           </button>
           <button
@@ -110,63 +110,63 @@ export default function DashboardPage() {
             className="btn btn-secondary text-xs"
             title="Refresh projects"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 ${refreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
-          <Link href="/projects/new" className="btn btn-cyber text-xs">
+          <Link href="/projects/new" className="btn btn-primary text-xs">
             <Plus className="w-3.5 h-3.5" />
             <span>New Project</span>
           </Link>
         </div>
       </div>
 
-      {/* NexusOps 4-Card Bento KPI Row */}
+      {/* 4-Card KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bento-card glow-card-cyan p-5">
+        <div className="bento-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Projects
             </span>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
               <FolderGit2 className="w-4 h-4" />
             </div>
           </div>
           <div className="metric-number text-3xl mt-3">{safeProjects.length}</div>
-          <div className="text-[11px] text-slate-400 mt-1.5">Configured API targets</div>
+          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">Configured API targets</div>
         </div>
 
-        <div className="bento-card glow-card-cyan p-5">
+        <div className="bento-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Endpoints
             </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
               <Route className="w-4 h-4" />
             </div>
           </div>
           <div className="metric-number text-3xl mt-3">{totalEndpoints.toLocaleString()}</div>
-          <div className="text-[11px] text-slate-400 mt-1.5">Grouped by controller</div>
+          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">Grouped by controller</div>
         </div>
 
-        <div className="bento-card glow-card-cyan p-5">
+        <div className="bento-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Operations
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
+            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
               <FlaskConical className="w-4 h-4" />
             </div>
           </div>
           <div className="metric-number text-3xl mt-3">{totalScenarios.toLocaleString()}</div>
-          <div className="text-[11px] text-slate-400 mt-1.5">Generated test scenarios</div>
+          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">Generated test scenarios</div>
         </div>
 
-        <div className="bento-card glow-card-emerald p-5">
+        <div className="bento-card p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
+            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono">
               Avg Health
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <div className="w-8 h-8 rounded-lg argus-kpi-icon flex items-center justify-center">
               <Activity className="w-4 h-4" />
             </div>
           </div>
@@ -176,19 +176,19 @@ export default function DashboardPage() {
             </span>
             {avgHealthScore !== null && (
               <span
-                className={`text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded-full border ${
+                className={`text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full border ${
                   avgHealthScore >= 85
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
                     : avgHealthScore >= 70
-                      ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                      : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                      : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
                 }`}
               >
                 {avgHealthScore >= 85 ? 'healthy' : avgHealthScore >= 70 ? 'fair' : 'degraded'}
               </span>
             )}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1.5">
+          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
             {scoredProjects.length} of {safeProjects.length} tested
           </div>
         </div>
@@ -197,7 +197,7 @@ export default function DashboardPage() {
       {/* Filter & View Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative w-full sm:w-96">
-          <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Filter projects by name or URL..."
@@ -208,16 +208,16 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5 self-end sm:self-auto">
-          <span className="text-xs font-mono text-slate-400">
+          <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
             {filteredProjects.length} {filteredProjects.length === 1 ? 'target' : 'targets'}
           </span>
-          <div className="inline-flex rounded-xl border border-slate-800/80 bg-slate-950/70 backdrop-blur-md p-1 gap-1">
+          <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-1 gap-1">
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`p-1.5 rounded-lg text-xs transition-all ${
+              className={`p-1.5 rounded-md text-xs transition-colors ${
                 viewMode === 'table'
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
+                  ? 'argus-nav-active'
                   : 'text-slate-400 hover:text-white border border-transparent'
               }`}
               title="Table view"

@@ -36,6 +36,7 @@ const defaultSettings: Settings = {
   },
   ui: {
     theme: 'dark',
+    accent: 'mono',
     language: 'en',
     showRequestBodies: true,
     showResponseBodies: true,

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
-import { useTheme, type ThemePreference } from '@/components/theme/theme-provider';
+import { useTheme, type ThemePreference, type AccentTheme } from '@/components/theme/theme-provider';
 import { 
   Settings as SettingsIcon, 
   Sparkles, 
@@ -53,13 +53,23 @@ export default function SettingsPage() {
   const [includeResponseBodies, setIncludeResponseBodies] = useState(true);
 
   // Appearance
-  const { theme: globalTheme, setTheme: setGlobalTheme } = useTheme();
+  const {
+    theme: globalTheme,
+    setTheme: setGlobalTheme,
+    accent: globalAccent,
+    setAccent: setGlobalAccent,
+  } = useTheme();
   const [theme, setTheme] = useState<'dark' | 'light' | 'system'>(globalTheme);
+  const [accent, setAccent] = useState<AccentTheme>(globalAccent);
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
 
   useEffect(() => {
     setTheme(globalTheme);
   }, [globalTheme]);
+
+  useEffect(() => {
+    setAccent(globalAccent);
+  }, [globalAccent]);
 
   // LLM Test Connection State
   const [testingConnection, setTestingConnection] = useState(false);
@@ -171,6 +181,10 @@ export default function SettingsPage() {
               setTheme(data.ui.theme);
               setGlobalTheme(data.ui.theme);
             }
+            if (!window.localStorage.getItem('argus-accent') && data.ui.accent) {
+              setAccent(data.ui.accent);
+              setGlobalAccent(data.ui.accent);
+            }
             setLanguage(data.ui.language || 'en');
           }
         }
@@ -237,6 +251,7 @@ export default function SettingsPage() {
         },
         ui: {
           theme,
+          accent,
           language,
         },
       });
@@ -657,14 +672,14 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5 font-mono">
+            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2.5 font-mono">
               Interface Theme
             </label>
             <div className="grid grid-cols-3 gap-3">
               {(
                 [
                   { id: 'light', label: 'Light (Porcelain)', icon: Sun },
-                  { id: 'dark', label: 'Dark (Nebula)', icon: Moon },
+                  { id: 'dark', label: 'Dark (Carbon)', icon: Moon },
                   { id: 'system', label: 'System Auto', icon: Monitor },
                 ] as Array<{ id: ThemePreference; label: string; icon: typeof Sun }>
               ).map((opt) => {
@@ -678,14 +693,67 @@ export default function SettingsPage() {
                       setTheme(opt.id);
                       setGlobalTheme(opt.id);
                     }}
-                    className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                    className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-semibold transition-colors ${
                       active
-                        ? 'bg-primary/15 border-primary text-sky-700 dark:text-sky-300 shadow-sm'
-                        : 'bg-background border-border text-slate-500 dark:text-slate-400 hover:border-primary/40 hover:text-slate-900 dark:hover:text-white'
+                        ? 'argus-nav-active'
+                        : 'bg-background border-border text-zinc-500 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100'
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
                     <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2.5 font-mono">
+              Accent Theme
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {(
+                [
+                  {
+                    id: 'mono',
+                    label: 'Monochrome Pro',
+                    desc: 'Neutral Vercel / Linear style',
+                    swatch: 'bg-zinc-900 dark:bg-zinc-100',
+                  },
+                  {
+                    id: 'cobalt',
+                    label: 'Precision Cobalt',
+                    desc: 'Calm GitHub / Stripe blue',
+                    swatch: 'bg-blue-600',
+                  },
+                  {
+                    id: 'emerald',
+                    label: 'Industrial Emerald',
+                    desc: 'Clean Supabase / terminal green',
+                    swatch: 'bg-emerald-500',
+                  },
+                ] as Array<{ id: AccentTheme; label: string; desc: string; swatch: string }>
+              ).map((opt) => {
+                const active = accent === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setAccent(opt.id);
+                      setGlobalAccent(opt.id);
+                    }}
+                    className={`flex items-start gap-3 p-3 rounded-lg border text-left transition-colors ${
+                      active
+                        ? 'argus-nav-active'
+                        : 'bg-background border-border text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    <span className={`w-4 h-4 rounded-full shrink-0 mt-0.5 border border-black/10 dark:border-white/20 ${opt.swatch}`} />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold leading-tight">{opt.label}</span>
+                      <span className="block text-[11px] opacity-75 mt-0.5">{opt.desc}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -750,7 +818,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="text-xs text-slate-500 font-mono">
-            Fastify :4700 &middot; Next.js :3000
+            Fastify :4700 &middot; Next.js :3005
           </div>
         </div>
       </form>

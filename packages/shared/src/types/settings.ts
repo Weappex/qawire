@@ -1,6 +1,7 @@
 import { ReportFormat } from './report.js';
 
 export type LLMProvider = 'gemini' | 'openai' | 'claude' | 'ollama' | 'groq' | 'custom';
+export type AccentTheme = 'mono' | 'cobalt' | 'emerald';
 
 export interface Settings {
   llm: {
@@ -27,6 +28,7 @@ export interface Settings {
   };
   ui: {
     theme: 'light' | 'dark' | 'system';
+    accent?: AccentTheme;
     language: 'en' | 'ar';
     showRequestBodies: boolean;
     showResponseBodies: boolean;

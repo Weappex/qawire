@@ -674,15 +674,15 @@ export function EndpointsTab({
                 <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
                   Scenarios Coverage
                 </div>
-                <div className="text-lg font-bold font-mono text-white flex items-center gap-2.5">
-                  <span>{scenarios.length} ops</span>
+                <div className="text-lg font-bold font-mono text-white flex flex-wrap items-center gap-2">
+                  <span className="whitespace-nowrap">{scenarios.length} ops</span>
                   {totalPassedOps > 0 && (
-                    <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                    <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
                       {totalPassedOps} passed
                     </span>
                   )}
                   {totalFailedOps > 0 && (
-                    <span className="text-xs px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/25">
+                    <span className="text-xs px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/25 whitespace-nowrap">
                       {totalFailedOps} failed
                     </span>
                   )}
@@ -722,7 +722,7 @@ export function EndpointsTab({
                       onClick={() => onAddScenario(undefined)}
                       className="btn btn-primary text-xs py-1.5 px-3"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <Plus className="h-3.5 w-3.5" />
                       New Scenario
                     </button>
                   )}
@@ -774,11 +774,11 @@ export function EndpointsTab({
                     <table className="w-full text-xs">
                       <thead className="bg-black/30 text-[11px] font-mono uppercase text-slate-400 border-b border-slate-800/80">
                         <tr>
-                          <th className="text-left px-4 py-2.5">Controller</th>
-                          <th className="text-left px-4 py-2.5">Endpoint</th>
-                          <th className="text-left px-4 py-2.5">Access</th>
-                          <th className="text-left px-4 py-2.5">Scenarios &amp; Status</th>
-                          <th className="text-right px-4 py-2.5">Actions</th>
+                          <th className="text-left px-3 py-2.5">Controller</th>
+                          <th className="text-left px-3 py-2.5">Endpoint</th>
+                          <th className="text-left px-3 py-2.5">Access</th>
+                          <th className="text-left px-3 py-2.5">Scenarios &amp; Status</th>
+                          <th className="text-right px-3 py-2.5">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/60">
@@ -788,7 +788,7 @@ export function EndpointsTab({
                             onClick={() => handleSelectEndpointRow(ep.endpointId)}
                             className="hover:bg-white/[0.03] transition-colors cursor-pointer"
                           >
-                            <td className="px-4 py-3 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border mr-1.5 ${getPrecedenceBadgeClass(ep.precedenceInfo.rank)}`}
                               >
@@ -796,8 +796,8 @@ export function EndpointsTab({
                               </span>
                               <span className="text-slate-200 font-medium">{ep.controllerName}</span>
                             </td>
-                            <td className="px-4 py-3 min-w-[240px]">
-                              <div className="flex items-center gap-2">
+                            <td className="px-3 py-3 min-w-[180px] max-w-[260px]">
+                              <div className="flex items-center gap-2 min-w-0">
                                 <span
                                   className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono border shrink-0 ${getMethodBadgeClass(ep.method)}`}
                                 >
@@ -806,12 +806,12 @@ export function EndpointsTab({
                                 <code className="font-mono text-slate-100 truncate">{ep.path}</code>
                               </div>
                               {ep.summary && (
-                                <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-md">
+                                <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[240px]">
                                   {ep.summary}
                                 </div>
                               )}
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
+                            <td className="px-3 py-3 whitespace-nowrap">
                               {ep.authRequired ? (
                                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
                                   Auth
@@ -822,9 +822,9 @@ export function EndpointsTab({
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap font-mono">
-                              <div className="flex items-center gap-1.5">
-                                <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.07] text-slate-200 text-[11px]">
+                            <td className="px-3 py-3 whitespace-nowrap font-mono">
+                              <div className="flex items-center gap-1">
+                                <span className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.07] text-slate-200 text-[11px]">
                                   {ep.totalOperations} ops
                                 </span>
                                 {ep.passedCount > 0 && (
@@ -840,7 +840,7 @@ export function EndpointsTab({
                               </div>
                             </td>
                             <td
-                              className="px-4 py-3 text-right whitespace-nowrap"
+                              className="px-3 py-3 text-right whitespace-nowrap"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <div className="inline-flex items-center gap-1">

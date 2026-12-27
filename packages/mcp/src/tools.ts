@@ -56,6 +56,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['name', 'baseUrl'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_list_projects',
@@ -63,6 +69,12 @@ export const QAWIRE_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {},
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -77,6 +89,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -127,6 +145,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_scan_api',
@@ -142,6 +166,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
   },
   {
     name: 'qawire_list_endpoints',
@@ -156,6 +186,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -193,6 +229,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_run_tests',
@@ -228,6 +270,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'qawire_auto_refine',
@@ -246,6 +294,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -269,6 +323,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
@@ -298,6 +358,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['runId'],
     },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_get_report',
@@ -317,6 +383,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['runId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -340,6 +412,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -367,6 +445,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['method', 'url'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'qawire_import_blueprint',
@@ -386,6 +470,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'blueprint'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_list_scenarios',
@@ -403,6 +493,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -457,6 +553,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'name'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_update_scenario',
@@ -495,6 +597,12 @@ export const QAWIRE_TOOLS = [
         enabled: { type: 'boolean', description: 'Enable or disable the scenario' },
       },
       required: ['projectId', 'scenarioId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -536,6 +644,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'scenarios'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_delete_scenario',
@@ -553,6 +667,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId', 'scenarioId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -573,6 +693,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'scenarioId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'qawire_get_response_fields',
@@ -586,6 +712,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'endpointId'],
     },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_list_flows',
@@ -596,6 +728,12 @@ export const QAWIRE_TOOLS = [
         projectId: { type: 'string', description: 'Qawire Project ID' },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -618,6 +756,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'name', 'steps'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_run_flow',
@@ -630,6 +774,12 @@ export const QAWIRE_TOOLS = [
         env: { type: 'string', description: 'Optional environment profile name (e.g. staging)' },
       },
       required: ['projectId', 'flowId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
@@ -659,6 +809,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_get_frontend_guide',
@@ -686,6 +842,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_discover_protocols',
@@ -703,6 +865,12 @@ export const QAWIRE_TOOLS = [
         insecureSkipVerify: { type: 'boolean', description: 'Allow self-signed TLS dev certificates (default: true)' },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
     },
   },
   {
@@ -725,6 +893,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_list_protocol_tests',
@@ -740,6 +914,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -759,6 +939,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId', 'spec'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'qawire_list_protocol_runs',
@@ -775,6 +961,12 @@ export const QAWIRE_TOOLS = [
         limit: { type: 'number', description: 'Max runs to return (default: 30)' },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -793,6 +985,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
@@ -813,6 +1011,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
   },
   {
     name: 'qawire_run_grpc_test',
@@ -830,6 +1034,12 @@ export const QAWIRE_TOOLS = [
         },
       },
       required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
@@ -857,6 +1067,12 @@ export const QAWIRE_TOOLS = [
       },
       required: ['projectId'],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'qawire_get_load_run',
@@ -868,6 +1084,12 @@ export const QAWIRE_TOOLS = [
         runId: { type: 'string', description: 'Load Run ID (lrun_*)' },
       },
       required: ['projectId', 'runId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
 ];

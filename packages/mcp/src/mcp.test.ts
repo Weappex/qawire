@@ -131,4 +131,169 @@ describe('@qawire/mcp Zero-LLM Refactor & Client Diagnostics', () => {
     const client = new QawireApiClient({ baseUrl: `http://127.0.0.1:${unusedPort}` });
     await expect(client.listProjects()).rejects.toThrow(/Qawire Server is unreachable at http:\/\/127\.0\.0\.1:/);
   });
+
+  it('defines explicit boolean MCP ToolAnnotations (all 4 hints) on all 37 tools', () => {
+    const readOnlyLocal = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+    const destructiveLocal = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
+    const mutateIdempotentLocal = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+    const createLocal = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+    const discoverOpen = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+    const execOpen = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+
+    const expectedAnnotations: Record<string, typeof readOnlyLocal> = {
+      qawire_list_projects: readOnlyLocal,
+      qawire_get_project: readOnlyLocal,
+      qawire_list_endpoints: readOnlyLocal,
+      qawire_get_results: readOnlyLocal,
+      qawire_get_report: readOnlyLocal,
+      qawire_compare_runs: readOnlyLocal,
+      qawire_list_scenarios: readOnlyLocal,
+      qawire_get_response_fields: readOnlyLocal,
+      qawire_list_flows: readOnlyLocal,
+      qawire_get_frontend_guide: readOnlyLocal,
+      qawire_get_protocol_catalog: readOnlyLocal,
+      qawire_list_protocol_tests: readOnlyLocal,
+      qawire_list_protocol_runs: readOnlyLocal,
+      qawire_get_load_run: readOnlyLocal,
+
+      qawire_delete_scenario: destructiveLocal,
+
+      qawire_update_project: mutateIdempotentLocal,
+      qawire_analyze_api: mutateIdempotentLocal,
+      qawire_auto_refine: mutateIdempotentLocal,
+      qawire_import_blueprint: mutateIdempotentLocal,
+      qawire_update_scenario: mutateIdempotentLocal,
+      qawire_batch_upsert_scenarios: mutateIdempotentLocal,
+      qawire_generate_frontend_guide: mutateIdempotentLocal,
+      qawire_save_protocol_test: mutateIdempotentLocal,
+
+      qawire_create_project: createLocal,
+      qawire_add_scenario: createLocal,
+      qawire_create_flow: createLocal,
+
+      qawire_scan_api: discoverOpen,
+      qawire_discover_protocols: discoverOpen,
+      qawire_inspect_grpc_services: discoverOpen,
+
+      qawire_run_tests: execOpen,
+      qawire_full_pipeline: execOpen,
+      qawire_send_request: execOpen,
+      qawire_run_scenario: execOpen,
+      qawire_run_flow: execOpen,
+      qawire_run_websocket_test: execOpen,
+      qawire_run_grpc_test: execOpen,
+      qawire_run_load_test: execOpen,
+    };
+
+    expect(Object.keys(expectedAnnotations).sort()).toEqual(QAWIRE_TOOLS.map((t) => t.name).sort());
+
+    for (const tool of QAWIRE_TOOLS) {
+      const ann = (tool as any).annotations;
+      expect(ann, `Missing annotations on ${tool.name}`).toBeDefined();
+      expect(typeof ann.readOnlyHint).toBe('boolean');
+      expect(typeof ann.destructiveHint).toBe('boolean');
+      expect(typeof ann.idempotentHint).toBe('boolean');
+      expect(typeof ann.openWorldHint).toBe('boolean');
+      expect(ann).toEqual(expectedAnnotations[tool.name]);
+    }
+  });
+
+  it('exercises QawireApiClient dispatch routes for all 37 MCP tools against a loopback mock server', async () => {
+    const hits = new Set<string>();
+    const mockServer = http.createServer(async (req, res) => {
+      for await (const _chunk of req) {
+        // drain body
+      }
+      const method = (req.method || 'GET').toUpperCase();
+      const urlPath = (req.url || '/').split('?')[0];
+      hits.add(`${method} ${urlPath}`);
+
+      if (urlPath === '/api/runs/run_1/report' || urlPath.endsWith('/export')) {
+        res.writeHead(200, { 'Content-Type': 'text/markdown' });
+        res.end('# Report');
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (urlPath === '/api/projects/prj_1/load-tests/run') {
+        res.end(JSON.stringify({ success: true, data: { runId: 'lrun_1', status: 'running' } }));
+        return;
+      }
+      if (urlPath === '/api/projects/prj_1/load-tests/runs/lrun_1') {
+        res.end(JSON.stringify({ success: true, data: { id: 'lrun_1', status: 'completed' } }));
+        return;
+      }
+      if (urlPath === '/api/runs/run_1') {
+        res.end(JSON.stringify({ success: true, data: { id: 'run_1', status: 'completed', results: [] } }));
+        return;
+      }
+      res.end(JSON.stringify({ success: true, data: { id: 'item_1', status: 'ok', services: [] } }));
+    });
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', () => resolve()));
+    const port = (mockServer.address() as net.AddressInfo).port;
+    const client = new QawireApiClient({ baseUrl: `http://127.0.0.1:${port}` });
+
+    const invocations: Record<string, () => Promise<any>> = {
+      qawire_create_project: () => client.createProject({ name: 'P', baseUrl: 'http://127.0.0.1:5000' }),
+      qawire_list_projects: () => client.listProjects(),
+      qawire_get_project: () => client.getProject('prj_1'),
+      qawire_update_project: () => client.updateProject('prj_1', { name: 'P2' }),
+      qawire_scan_api: () => client.scanApi('prj_1'),
+      qawire_list_endpoints: () => client.getEndpoints('prj_1'),
+      qawire_analyze_api: () => client.analyzeApi('prj_1'),
+      qawire_run_tests: () => client.runTests('prj_1', {}),
+      qawire_auto_refine: () => client.autoRefine('prj_1', 'run_1'),
+      qawire_full_pipeline: () => client.fullPipeline('prj_1', {}),
+      qawire_get_results: () => client.waitForRunCompletion('run_1', 1000),
+      qawire_get_report: () => client.getReport('run_1', 'markdown'),
+      qawire_compare_runs: () => client.compareRuns('prj_1', 'run_0', 'run_1'),
+      qawire_send_request: () => client.sendRequest({ method: 'GET', url: 'http://127.0.0.1:5000/health' }),
+      qawire_import_blueprint: () => client.importBlueprint('prj_1', { endpoints: [] }),
+      qawire_list_scenarios: () => client.listScenarios('prj_1'),
+      qawire_add_scenario: () => client.addScenario('prj_1', { name: 'S1' }),
+      qawire_update_scenario: () => client.updateScenario('prj_1', 'sc_1', { name: 'S2' }),
+      qawire_batch_upsert_scenarios: () => client.batchUpsertScenarios('prj_1', [{ name: 'B1' }]),
+      qawire_delete_scenario: () => client.deleteScenario('prj_1', 'sc_1'),
+      qawire_run_scenario: () => client.runScenario('prj_1', 'sc_1'),
+      qawire_get_response_fields: () => client.getEndpointResponseFields('prj_1', 'ep_1'),
+      qawire_list_flows: () => client.listFlows('prj_1'),
+      qawire_create_flow: () => client.createFlow('prj_1', { name: 'F1', steps: [] }),
+      qawire_run_flow: () => client.runFlow('prj_1', 'flow_1'),
+      qawire_generate_frontend_guide: () => client.generateFrontendGuide('prj_1', { targetStack: 'nextjs' }),
+      qawire_get_frontend_guide: () => client.getFrontendGuide('prj_1', { guideId: 'fg_1', format: 'markdown' }),
+      qawire_discover_protocols: () => client.discoverProtocols('prj_1', {}),
+      qawire_get_protocol_catalog: () => client.getProtocolCatalog('prj_1'),
+      qawire_list_protocol_tests: () => client.listProtocolTests('prj_1', 'websocket'),
+      qawire_save_protocol_test: () => client.saveProtocolTest('prj_1', { protocol: 'websocket', name: 'WS1', spec: {} }),
+      qawire_list_protocol_runs: () => client.listProtocolRuns('prj_1', 'websocket', 10),
+      qawire_run_websocket_test: () => client.runWebSocketTest('prj_1', { testId: 'pt_1' }),
+      qawire_inspect_grpc_services: () => client.inspectGrpcServices('prj_1', { useReflection: true, target: '127.0.0.1:50051' }),
+      qawire_run_grpc_test: () => client.runGrpcTest('prj_1', { testId: 'pt_2' }),
+      qawire_run_load_test: () => client.runLoadTest('prj_1', { config: { mode: 'staged_vus', stages: [] } }),
+      qawire_get_load_run: () => client.getLoadRun('prj_1', 'lrun_1'),
+    };
+
+    try {
+      expect(Object.keys(invocations).sort()).toEqual(QAWIRE_TOOLS.map((t) => t.name).sort());
+
+      for (const [toolName, invoke] of Object.entries(invocations)) {
+        const result = await invoke();
+        expect(result, `Expected truthy result for ${toolName}`).toBeTruthy();
+      }
+
+      // Spot-check canonical method+route hits across all tool groups
+      expect(hits).toContain('POST /api/projects');
+      expect(hits).toContain('GET /api/projects');
+      expect(hits).toContain('DELETE /api/projects/prj_1/scenarios/sc_1');
+      expect(hits).toContain('POST /api/projects/prj_1/scenarios/batch');
+      expect(hits).toContain('GET /api/projects/prj_1/frontend-guide/fg_1/export');
+      expect(hits).toContain('POST /api/projects/prj_1/protocols/ws/run');
+      expect(hits).toContain('POST /api/projects/prj_1/protocols/grpc/run');
+      expect(hits).toContain('POST /api/projects/prj_1/load-tests/run');
+      expect(hits).toContain('GET /api/projects/prj_1/load-tests/runs/lrun_1');
+    } finally {
+      mockServer.close();
+    }
+  });
 });

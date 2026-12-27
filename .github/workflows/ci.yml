@@ -36,3 +36,17 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t qawire:ci .
+
+      - name: Smoke-test Docker container offline
+        run: |
+          docker run -d --name qawire-ci --network none qawire:ci
+          trap 'docker logs qawire-ci; docker rm -f qawire-ci' EXIT
+          for i in $(seq 1 20); do
+            if docker exec qawire-ci node -e "Promise.all([fetch('http://127.0.0.1:4700/api/health'), fetch('http://127.0.0.1:3005')]).then(([a, b]) => process.exit(a.ok && b.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+              echo "Both API (4700) and Web UI (3005) booted cleanly offline!"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container failed to become ready offline within 20s"
+          exit 1

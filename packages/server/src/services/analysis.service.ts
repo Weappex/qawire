@@ -429,18 +429,51 @@ export async function upsertScannedBlueprint(
   );
 
   const endpointsToInsert: any[] = [];
-  const updatedEndpointIds: string[] = [];
+  const updatedEndpointIdSet = new Set<string>();
   const fieldsToInsert: any[] = [];
   const rulesToInsert: any[] = [];
   const sourceLabel = asNullableString(blueprint.metadata?.source) || 'openapi_spec';
 
-  for (const bpEp of blueprint.endpoints) {
-    const methodKey = `${String(bpEp.method).toUpperCase()}:${bpEp.path}`;
+  // Deduplicate incoming blueprint endpoints by canonical (METHOD:path) so duplicate
+  // Postman/OpenAPI entries never violate SQLite UNIQUE(project_id, path, method).
+  const dedupedMap = new Map<string, typeof blueprint.endpoints[number]>();
+  for (const rawEp of blueprint.endpoints) {
+    const normalizedMethod = String(rawEp.method).toUpperCase();
+    const key = `${normalizedMethod}:${String(rawEp.path)}`;
+    const prev = dedupedMap.get(key);
+    if (!prev) {
+      dedupedMap.set(key, {
+        ...rawEp,
+        method: normalizedMethod as any,
+        fields: Array.isArray(rawEp.fields) ? rawEp.fields : [],
+        tags: Array.isArray(rawEp.tags) ? rawEp.tags : [],
+      });
+    } else {
+      const prevFields = Array.isArray(prev.fields) ? prev.fields : [];
+      const nextFields = Array.isArray(rawEp.fields) ? rawEp.fields : [];
+      const mergedTags = Array.from(
+        new Set([...(Array.isArray(prev.tags) ? prev.tags : []), ...(Array.isArray(rawEp.tags) ? rawEp.tags : [])])
+      );
+      dedupedMap.set(key, {
+        ...prev,
+        summary: asNullableString(prev.summary) ? prev.summary : rawEp.summary,
+        description: asNullableString(prev.description) ? prev.description : rawEp.description,
+        responseSchema: prev.responseSchema || rawEp.responseSchema,
+        tags: mergedTags,
+        fields: nextFields.length > prevFields.length ? nextFields : prevFields,
+      });
+    }
+  }
+  const dedupedEndpoints = Array.from(dedupedMap.values());
+
+  for (const bpEp of dedupedEndpoints) {
+    const methodUpper = String(bpEp.method).toUpperCase();
+    const methodKey = `${methodUpper}:${bpEp.path}`;
     const existing = existingMap.get(methodKey);
     const epId = existing ? existing.id : bpEp.id || createId('ep');
 
     if (existing) {
-      updatedEndpointIds.push(epId);
+      updatedEndpointIdSet.add(epId);
       await db
         .update(endpoints)
         .set({
@@ -458,7 +491,7 @@ export async function upsertScannedBlueprint(
         id: epId,
         projectId,
         path: String(bpEp.path),
-        method: String(bpEp.method),
+        method: methodUpper,
         summary: asNullableString(bpEp.summary),
         description: asNullableString(bpEp.description),
         tags: Array.isArray(bpEp.tags) ? bpEp.tags : [],
@@ -506,6 +539,7 @@ export async function upsertScannedBlueprint(
   }
 
   // Delete previous fields for updated endpoints before inserting fresh ones (prevents duplication)
+  const updatedEndpointIds = Array.from(updatedEndpointIdSet);
   for (let i = 0; i < updatedEndpointIds.length; i += 100) {
     await db
       .delete(fields)
@@ -547,7 +581,7 @@ export async function upsertScannedBlueprint(
   if (previousSnapshot && Array.isArray(previousSnapshot.blueprintData)) {
     drift = SpecDriftAnalyzer.diff(
       previousSnapshot.blueprintData as BlueprintEndpoint[],
-      blueprint.endpoints
+      dedupedEndpoints
     );
   }
 
@@ -557,8 +591,8 @@ export async function upsertScannedBlueprint(
     projectId,
     versionLabel: blueprint.metadata?.version || '1.0.0',
     sourceType: sourceLabel,
-    endpointsCount: blueprint.endpoints.length,
-    blueprintData: blueprint.endpoints,
+    endpointsCount: dedupedEndpoints.length,
+    blueprintData: dedupedEndpoints,
     driftSummary: drift,
     createdAt: now,
   });

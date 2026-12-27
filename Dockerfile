@@ -29,7 +29,8 @@ ENV NODE_ENV=production \
     PORT=4700 \
     DATABASE_PATH=/app/data/qawire.db \
     QAWIRE_ALLOW_UNAUTHENTICATED=true \
-    ENABLE_SAMPLE_STORE=true
+    ENABLE_SAMPLE_STORE=true \
+    NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
 
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
@@ -44,7 +45,7 @@ COPY --from=builder /app/packages/cli/package.json packages/cli/
 COPY --from=builder /app/packages/mcp/dist packages/mcp/dist
 COPY --from=builder /app/packages/mcp/package.json packages/mcp/
 COPY --from=builder /app/packages/web/.next packages/web/.next
-COPY --from=builder /app/packages/web/next.config.ts packages/web/
+COPY --from=builder /app/packages/web/next.config.mjs packages/web/
 COPY --from=builder /app/packages/web/package.json packages/web/
 COPY --from=builder /app/configs configs
 
@@ -54,6 +55,6 @@ VOLUME ["/app/data"]
 EXPOSE 4700 3005
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:4700/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "Promise.all([fetch('http://127.0.0.1:4700/api/health'), fetch('http://127.0.0.1:3005')]).then(([a, b]) => process.exit(a.ok && b.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["sh", "-c", "node packages/server/dist/index.js & SERVER_PID=$!; pnpm --filter @qawire/web start & WEB_PID=$!; trap 'kill -TERM $SERVER_PID $WEB_PID 2>/dev/null || true' INT TERM; wait $SERVER_PID $WEB_PID"]

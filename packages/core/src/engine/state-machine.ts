@@ -540,14 +540,20 @@ export class ExecutionStateMachine {
     );
 
     // 1. Process explicit extractors when responseBody is an object
+    const explicitTargetKeys = new Set<string>();
     if (isObj && extractors && extractors.length > 0) {
       for (const ext of extractors) {
         const val = extractJsonPath(responseBody, ext.jsonPath);
         if (val !== undefined && val !== null) {
           this.setVariable(ext.targetVariable, val);
+          explicitTargetKeys.add(ext.targetVariable.toLowerCase());
         }
       }
     }
+    const setAutoVariable = (key: string, value: any): void => {
+      if (explicitTargetKeys.has(key.toLowerCase())) return;
+      this.setVariable(key, value);
+    };
 
     // 2. Auto-heuristic extraction
     // Auth token extraction (respects authTokenLocked so configured admin tokens are never downgraded)
@@ -604,16 +610,19 @@ export class ExecutionStateMachine {
       return true;
     };
 
+    const hasOwnEntityId = (obj: any): boolean =>
+      Boolean(obj && typeof obj === 'object' && isValidExtractedId(obj.id ?? obj._id));
+
     const rawList = isObj
       ? Array.isArray(responseBody)
         ? responseBody
-        : Array.isArray(responseBody.items)
+        : !hasOwnEntityId(responseBody) && Array.isArray(responseBody.items)
           ? responseBody.items
           : Array.isArray(responseBody.data)
             ? responseBody.data
-            : Array.isArray(responseBody.data?.items)
+            : !hasOwnEntityId(responseBody.data) && Array.isArray(responseBody.data?.items)
               ? responseBody.data.items
-              : Array.isArray(responseBody.results)
+              : !hasOwnEntityId(responseBody) && Array.isArray(responseBody.results)
                 ? responseBody.results
                 : null
       : null;
@@ -681,110 +690,110 @@ export class ExecutionStateMachine {
         epInfo.operationKind !== 'create';
 
       if (!alreadyHasCreatedEntityId) {
-        this.setVariable('LAST_ID', id);
+        setAutoVariable('LAST_ID', id);
       }
 
       // Universal entity-scoped variable storage (e.g. ENTITY_DISCRETEPO_ID, DISCRETEPO_ID, LAST_DISCRETEPO_ID)
       if (epInfo.entityKey && !alreadyHasCreatedEntityId) {
-        this.setVariable(`ENTITY_${epInfo.entityKey}_ID`, id);
-        this.setVariable(`${epInfo.entityKey}_ID`, id);
-        this.setVariable(`LAST_${epInfo.entityKey}_ID`, id);
+        setAutoVariable(`ENTITY_${epInfo.entityKey}_ID`, id);
+        setAutoVariable(`${epInfo.entityKey}_ID`, id);
+        setAutoVariable(`LAST_${epInfo.entityKey}_ID`, id);
       }
 
       // Contextual entity scoping based on endpoint path
       const pathStr = (requestContext?.path || requestContext?.url || '').toLowerCase();
       if (pathStr.includes('student')) {
-        this.setVariable('STUDENT_ID', id);
-        this.setVariable('LAST_STUDENT_ID', id);
-        this.setVariable('studentId', id);
+        setAutoVariable('STUDENT_ID', id);
+        setAutoVariable('LAST_STUDENT_ID', id);
+        setAutoVariable('studentId', id);
       } else if (pathStr.includes('section')) {
-        this.setVariable('SECTION_ID', id);
-        this.setVariable('LAST_SECTION_ID', id);
-        this.setVariable('sectionId', id);
-        this.setVariable('initialSectionId', id);
+        setAutoVariable('SECTION_ID', id);
+        setAutoVariable('LAST_SECTION_ID', id);
+        setAutoVariable('sectionId', id);
+        setAutoVariable('initialSectionId', id);
       } else if (pathStr.includes('grade')) {
-        this.setVariable('GRADE_ID', id);
-        this.setVariable('LAST_GRADE_ID', id);
-        this.setVariable('gradeId', id);
+        setAutoVariable('GRADE_ID', id);
+        setAutoVariable('LAST_GRADE_ID', id);
+        setAutoVariable('gradeId', id);
       } else if (pathStr.includes('event')) {
-        this.setVariable('EVENT_ID', id);
-        this.setVariable('LAST_EVENT_ID', id);
-        this.setVariable('schoolEventId', id);
-        this.setVariable('eventId', id);
+        setAutoVariable('EVENT_ID', id);
+        setAutoVariable('LAST_EVENT_ID', id);
+        setAutoVariable('schoolEventId', id);
+        setAutoVariable('eventId', id);
       } else if (pathStr.includes('year')) {
-        this.setVariable('ACADEMIC_YEAR_ID', id);
-        this.setVariable('LAST_YEAR_ID', id);
-        this.setVariable('academicYearId', id);
+        setAutoVariable('ACADEMIC_YEAR_ID', id);
+        setAutoVariable('LAST_YEAR_ID', id);
+        setAutoVariable('academicYearId', id);
       } else if (pathStr.includes('stage')) {
-        this.setVariable('STAGE_ID', id);
-        this.setVariable('LAST_STAGE_ID', id);
-        this.setVariable('stageId', id);
+        setAutoVariable('STAGE_ID', id);
+        setAutoVariable('LAST_STAGE_ID', id);
+        setAutoVariable('stageId', id);
       } else if (pathStr.includes('department')) {
-        this.setVariable('DEPARTMENT_ID', id);
-        this.setVariable('LAST_DEPARTMENT_ID', id);
-        this.setVariable('departmentId', id);
+        setAutoVariable('DEPARTMENT_ID', id);
+        setAutoVariable('LAST_DEPARTMENT_ID', id);
+        setAutoVariable('departmentId', id);
       } else if (pathStr.includes('term')) {
-        this.setVariable('TERM_ID', id);
-        this.setVariable('LAST_TERM_ID', id);
-        this.setVariable('termId', id);
+        setAutoVariable('TERM_ID', id);
+        setAutoVariable('LAST_TERM_ID', id);
+        setAutoVariable('termId', id);
       } else if (pathStr.includes('room')) {
-        this.setVariable('ROOM_ID', id);
-        this.setVariable('LAST_ROOM_ID', id);
-        this.setVariable('roomId', id);
+        setAutoVariable('ROOM_ID', id);
+        setAutoVariable('LAST_ROOM_ID', id);
+        setAutoVariable('roomId', id);
       } else if (pathStr.includes('club')) {
-        this.setVariable('CLUB_ID', id);
-        this.setVariable('LAST_CLUB_ID', id);
-        this.setVariable('clubId', id);
+        setAutoVariable('CLUB_ID', id);
+        setAutoVariable('LAST_CLUB_ID', id);
+        setAutoVariable('clubId', id);
       } else if (pathStr.includes('guardian')) {
-        this.setVariable('GUARDIAN_ID', id);
-        this.setVariable('LAST_GUARDIAN_ID', id);
-        this.setVariable('guardianId', id);
+        setAutoVariable('GUARDIAN_ID', id);
+        setAutoVariable('LAST_GUARDIAN_ID', id);
+        setAutoVariable('guardianId', id);
       } else if (pathStr.includes('designation')) {
-        this.setVariable('DESIGNATION_ID', id);
-        this.setVariable('LAST_DESIGNATION_ID', id);
-        this.setVariable('designationId', id);
+        setAutoVariable('DESIGNATION_ID', id);
+        setAutoVariable('LAST_DESIGNATION_ID', id);
+        setAutoVariable('designationId', id);
       } else if (pathStr.includes('staff')) {
-        this.setVariable('STAFF_ID', id);
-        this.setVariable('LAST_STAFF_ID', id);
-        this.setVariable('staffId', id);
+        setAutoVariable('STAFF_ID', id);
+        setAutoVariable('LAST_STAFF_ID', id);
+        setAutoVariable('staffId', id);
       } else if (pathStr.includes('subject')) {
-        this.setVariable('SUBJECT_ID', id);
-        this.setVariable('LAST_SUBJECT_ID', id);
-        this.setVariable('subjectId', id);
+        setAutoVariable('SUBJECT_ID', id);
+        setAutoVariable('LAST_SUBJECT_ID', id);
+        setAutoVariable('subjectId', id);
       } else if (pathStr.includes('category')) {
-        this.setVariable('CATEGORY_ID', id);
-        this.setVariable('LAST_CATEGORY_ID', id);
-        this.setVariable('categoryId', id);
+        setAutoVariable('CATEGORY_ID', id);
+        setAutoVariable('LAST_CATEGORY_ID', id);
+        setAutoVariable('categoryId', id);
       } else if (pathStr.includes('role')) {
-        this.setVariable('ROLE_ID', id);
-        this.setVariable('LAST_ROLE_ID', id);
-        this.setVariable('roleId', id);
+        setAutoVariable('ROLE_ID', id);
+        setAutoVariable('LAST_ROLE_ID', id);
+        setAutoVariable('roleId', id);
       } else if (pathStr.includes('user')) {
-        this.setVariable('USER_ID', id);
-        this.setVariable('LAST_USER_ID', id);
-        this.setVariable('userId', id);
+        setAutoVariable('USER_ID', id);
+        setAutoVariable('LAST_USER_ID', id);
+        setAutoVariable('userId', id);
       } else if (pathStr.includes('branch')) {
-        this.setVariable('BRANCH_ID', id);
-        this.setVariable('LAST_BRANCH_ID', id);
-        this.setVariable('branchId', id);
+        setAutoVariable('BRANCH_ID', id);
+        setAutoVariable('LAST_BRANCH_ID', id);
+        setAutoVariable('branchId', id);
       } else if (pathStr.includes('organization')) {
-        this.setVariable('ORGANIZATION_ID', id);
-        this.setVariable('LAST_ORGANIZATION_ID', id);
-        this.setVariable('organizationId', id);
+        setAutoVariable('ORGANIZATION_ID', id);
+        setAutoVariable('LAST_ORGANIZATION_ID', id);
+        setAutoVariable('organizationId', id);
       }
 
       // Also extract nested organization/branch/grade IDs when present on compound responses
       if (candidateObj?.organizationId) {
-        this.setVariable('ORGANIZATION_ID', candidateObj.organizationId);
+        setAutoVariable('ORGANIZATION_ID', candidateObj.organizationId);
       }
       if (candidateObj?.branchId) {
-        this.setVariable('BRANCH_ID', candidateObj.branchId);
+        setAutoVariable('BRANCH_ID', candidateObj.branchId);
       }
       if (Array.isArray(candidateObj?.branches) && candidateObj.branches[0]?.id) {
-        this.setVariable('BRANCH_ID', candidateObj.branches[0].id);
+        setAutoVariable('BRANCH_ID', candidateObj.branches[0].id);
       }
       if (Array.isArray(candidateObj?.grades) && candidateObj.grades[0]?.id) {
-        this.setVariable('GRADE_ID', candidateObj.grades[0].id);
+        setAutoVariable('GRADE_ID', candidateObj.grades[0].id);
       }
     }
 

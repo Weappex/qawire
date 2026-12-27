@@ -317,14 +317,36 @@ export class ExecutionEngine {
       const resolvedPath = stateMachine.interpolate(scenario.request.path);
       let targetUrl = joinBaseUrlAndPath(normalizedBaseUrl, resolvedPath);
 
+      const scenarioHeaders = scenario.request.headers || {};
+      const scenarioHeaderLowerKeys = new Set(
+        Object.keys(scenarioHeaders).map((k) => k.toLowerCase())
+      );
+      const explicitAuthKey = Object.keys(scenarioHeaders).find(
+        (k) => k.toLowerCase() === 'authorization'
+      );
+      const hasExplicitEmptyAuthHeader =
+        explicitAuthKey !== undefined &&
+        String(scenarioHeaders[explicitAuthKey] ?? '').trim() === '';
+
       const rawHeaders: Record<string, string> = {
         ...(options.defaultHeaders || {}),
-        ...(scenario.request.headers || {}),
+        ...scenarioHeaders,
       };
 
-      // Resolve project or scenario-level AuthConfig (skipping broken-auth probes)
+      // Resolve project or scenario-level AuthConfig (skipping broken-auth probes & explicit opt-outs)
       const isMissingAuthProbe =
-        scenario.subcategory === 'broken_auth' || scenario.name.includes('Missing Auth');
+        scenario.subcategory === 'broken_auth' ||
+        scenario.name.includes('Missing Auth') ||
+        scenario.request.authOverride?.type === 'none' ||
+        hasExplicitEmptyAuthHeader;
+
+      if (hasExplicitEmptyAuthHeader || scenario.request.authOverride?.type === 'none') {
+        for (const k of Object.keys(rawHeaders)) {
+          if (k.toLowerCase() === 'authorization') {
+            delete rawHeaders[k];
+          }
+        }
+      }
       const requestedPersona = (scenario as any).persona || scenario.request.persona;
       const matchedDynamicPersona =
         !isMissingAuthProbe && requestedPersona && requestedPersona !== 'default'
@@ -434,7 +456,7 @@ export class ExecutionEngine {
             options.defaultHeaders
           );
           for (const [hk, hv] of Object.entries(resolvedAuth.headers)) {
-            if (!rawHeaders[hk] && !rawHeaders[hk.toLowerCase()]) {
+            if (!scenarioHeaderLowerKeys.has(hk.toLowerCase()) && !rawHeaders[hk] && !rawHeaders[hk.toLowerCase()]) {
               rawHeaders[hk] = hv;
             }
           }

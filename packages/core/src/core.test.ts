@@ -1989,4 +1989,124 @@ public class OrdersController {
       srv.close();
     }
   });
+
+  it('ExecutionEngine respects explicit empty Authorization header and authOverride none', async () => {
+    const http = await import('node:http');
+    const seenAuthHeaders: Array<string | undefined> = [];
+    const srv = http.createServer((req, res) => {
+      seenAuthHeaders.push(req.headers.authorization);
+      if (!req.headers.authorization) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const port = (srv.address() as any).port;
+
+    try {
+      const engine = new ExecutionEngine();
+      const summary = await engine.execute({
+        runId: 'run_unauth_override_test',
+        projectId: 'prj_test',
+        baseUrl: `http://127.0.0.1:${port}`,
+        authConfig: { type: 'bearer', token: 'admin-tok-123' },
+        scenarios: [
+          {
+            id: 'sc_empty_auth',
+            projectId: 'prj_test',
+            endpointId: 'ep_1',
+            category: 'security',
+            subcategory: 'authn',
+            priority: 'critical',
+            tags: [],
+            name: 'Empty Authorization Header Probe',
+            description: 'Should omit Authorization header instead of injecting default token',
+            request: {
+              method: 'GET',
+              path: '/protected',
+              headers: { Authorization: '' },
+            },
+            expected: { statusCode: 401 },
+            dependsOn: [],
+            requiresState: {},
+            producesState: {},
+            generatedBy: 'manual',
+            enabled: true,
+            lastStatus: null,
+            lastRunAt: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          {
+            id: 'sc_auth_none',
+            projectId: 'prj_test',
+            endpointId: 'ep_1',
+            category: 'security',
+            subcategory: 'authn',
+            priority: 'critical',
+            tags: [],
+            name: 'Explicit authOverride none Probe',
+            description: 'Should omit Authorization header when authOverride is none',
+            request: {
+              method: 'GET',
+              path: '/protected',
+              authOverride: { type: 'none' },
+            },
+            expected: { statusCode: 401 },
+            dependsOn: [],
+            requiresState: {},
+            producesState: {},
+            generatedBy: 'manual',
+            enabled: true,
+            lastStatus: null,
+            lastRunAt: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      });
+
+      expect(summary.passed).toBe(2);
+      expect(summary.failed).toBe(0);
+      expect(seenAuthHeaders).toEqual([undefined, undefined]);
+    } finally {
+      srv.close();
+    }
+  });
+
+  it('ExecutionStateMachine extracts parent entity id over child items[] and protects explicit producesState', () => {
+    const sm = new ExecutionStateMachine();
+    sm.extractFromResponse(
+      {
+        status: 201,
+        data: {
+          id: 'rx-parent-001',
+          items: [{ id: 'rx-item-child-999' }],
+        },
+      },
+      [{ targetVariable: 'PRESCRIPTION_ID', jsonPath: '$.data.id' }],
+      { method: 'POST', path: '/api/v1/prescriptions' }
+    );
+    expect(sm.getVariable('PRESCRIPTION_ID')).toBe('rx-parent-001');
+    expect(sm.getVariable('LAST_ID')).toBe('rx-parent-001');
+
+    // Paginated collection without a parent entity id still extracts first item id
+    const smList = new ExecutionStateMachine();
+    smList.extractFromResponse(
+      {
+        status: 200,
+        data: {
+          items: [{ id: 'list-item-1' }],
+          totalItems: 1,
+        },
+      },
+      undefined,
+      { method: 'POST', path: '/api/v1/patients/page' }
+    );
+    expect(smList.getVariable('LAST_ID')).toBe('list-item-1');
+  });
 });

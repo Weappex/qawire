@@ -1117,4 +1117,52 @@ describe('Qawire Server API & Regression Suite', () => {
 
     await app.inject({ method: 'DELETE', url: `/api/projects/${projectId}` });
   });
+
+  it('12. POST /api/projects/:id/scan deduplicates duplicate (method, path) entries in Postman collections', async () => {
+    const duplicatePostman = JSON.stringify({
+      info: { name: 'Dup Test API', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
+      item: [
+        {
+          name: 'Create Order (Empty)',
+          request: {
+            method: 'POST',
+            url: { raw: '{{baseUrl}}/api/v1/orders', host: ['{{baseUrl}}'], path: ['api', 'v1', 'orders'] },
+          },
+        },
+        {
+          name: 'Create Order (With Body)',
+          request: {
+            method: 'POST',
+            header: [{ key: 'Content-Type', value: 'application/json' }],
+            body: { mode: 'raw', raw: JSON.stringify({ itemName: 'Widget', qty: 2 }) },
+            url: { raw: '{{baseUrl}}/api/v1/orders', host: ['{{baseUrl}}'], path: ['api', 'v1', 'orders'] },
+          },
+        },
+      ],
+    });
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      payload: {
+        name: 'Dedup Postman Scan Test',
+        baseUrl: 'http://127.0.0.1:4700',
+        sourceType: 'postman',
+        sourceValue: duplicatePostman,
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const projectId = JSON.parse(createRes.body).data.id;
+
+    const scanRes = await app.inject({
+      method: 'POST',
+      url: `/api/projects/${projectId}/scan`,
+    });
+    expect(scanRes.statusCode).toBe(200);
+    const scanBody = JSON.parse(scanRes.body);
+    expect(scanBody.success).toBe(true);
+    expect(scanBody.data.endpointsSaved).toBe(1);
+
+    await app.inject({ method: 'DELETE', url: `/api/projects/${projectId}` });
+  });
 });

@@ -67,7 +67,7 @@ export class LicenseService {
     const trialAvailable = !trial;
 
     // 1. Environment variable takes highest precedence (Docker / CI / air-gapped)
-    const envKey = (process.env.QAWIRE_LICENSE_KEY || process.env.ARGUS_LICENSE_KEY || '').trim();
+    const envKey = (process.env.QAWIRE_LICENSE_KEY || '').trim();
     if (envKey) {
       return buildSignedLicenseStatus(envKey, 'env', trialAvailable);
     }

@@ -80,8 +80,7 @@ export function assertSafeTargetUrl(rawUrl: string): void {
     );
   }
 
-  const blockPrivate =
-    process.env.QAWIRE_BLOCK_PRIVATE_NETWORKS ?? process.env.ARGUS_BLOCK_PRIVATE_NETWORKS;
+  const blockPrivate = process.env.QAWIRE_BLOCK_PRIVATE_NETWORKS;
   if (blockPrivate === 'true') {
     if (host === 'localhost' || host.endsWith('.local') || isPrivateOrLoopbackIp(host)) {
       throw new SecurityGuardError(
@@ -94,7 +93,7 @@ export function assertSafeTargetUrl(rawUrl: string): void {
 }
 
 export function getAllowedWorkspaceRoots(): string[] | null {
-  const raw = (process.env.QAWIRE_WORKSPACE_ROOTS || process.env.ARGUS_WORKSPACE_ROOTS || '').trim();
+  const raw = (process.env.QAWIRE_WORKSPACE_ROOTS || '').trim();
   if (raw) {
     return raw
       .split(',')

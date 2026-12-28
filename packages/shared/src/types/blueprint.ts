@@ -57,8 +57,8 @@ export interface BlueprintFlow {
   }[];
 }
 
-export interface ArgusBlueprint {
-  argusVersion?: '1.0';
+export interface QawireBlueprint {
+  qawireVersion?: '1.0';
   version?: string;
   generatedBy?: string;
   generatedAt?: string;
@@ -108,4 +108,4 @@ export interface ArgusBlueprint {
   };
 }
 
-export type ApiBlueprint = ArgusBlueprint;
+export type ApiBlueprint = QawireBlueprint;

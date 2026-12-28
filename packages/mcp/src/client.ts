@@ -27,8 +27,8 @@ export class QawireApiClient {
   private apiKey: string;
 
   constructor(config: QawireClientConfig = {}) {
-    this.baseUrl = (config.baseUrl || process.env.QAWIRE_SERVER_URL || process.env.ARGUS_SERVER_URL || 'http://localhost:4700').replace(/\/$/, '');
-    this.apiKey = (config.apiKey || process.env.QAWIRE_API_KEY || process.env.ARGUS_API_KEY || '').trim();
+    this.baseUrl = (config.baseUrl || process.env.QAWIRE_SERVER_URL || 'http://localhost:4700').replace(/\/$/, '');
+    this.apiKey = (config.apiKey || process.env.QAWIRE_API_KEY || '').trim();
   }
 
   private async fetchWithDiagnostics(

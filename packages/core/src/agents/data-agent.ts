@@ -17,7 +17,7 @@ export interface GeneratedData {
 }
 
 export class DataAgent {
-  private prefix = 'argus_';
+  private prefix = 'qawire_';
 
   /**
    * Generate valid and invalid field payloads for an endpoint.
@@ -264,7 +264,7 @@ export class DataAgent {
       return `user_${idSuffix}_{{$random}}@school.test`;
     }
     if (lowerName.includes('password')) {
-      return `ArgusPass123!`;
+      return `QawirePass123!`;
     }
     if (lowerName.includes('username') || lowerName.includes('login')) {
       return `user_${idSuffix}_{{$random}}`;
@@ -273,13 +273,13 @@ export class DataAgent {
       return 'Sana\'a, Yemen';
     }
     if (lowerName.includes('arabic') || lowerName.endsWith('ar')) {
-      return 'بيانات اختبار أرجوس';
+      return 'بيانات اختبار كواير';
     }
     if (lowerName.includes('code') || lowerName.includes('identifier') || lowerName.includes('slug')) {
       return `qawire-${idSuffix}-{{$random}}`.toLowerCase();
     }
     if (lowerName.includes('name') || lowerName.includes('title')) {
-      return `Argus_${idSuffix}`;
+      return `Qawire_${idSuffix}`;
     }
     if (lowerName.includes('phone')) {
       return '+967771234567';

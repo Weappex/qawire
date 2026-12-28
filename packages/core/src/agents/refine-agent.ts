@@ -412,7 +412,7 @@ export class RefineAgent {
             } else if (lk.includes('phone') || lk.includes('mobile')) {
               bodyClone[key] = `+96777${Math.floor(100000 + Math.random() * 900000)}`;
             } else {
-              bodyClone[key] = `argus_${lk.slice(0, 4)}_{{$random}}`.toLowerCase();
+              bodyClone[key] = `qawire_${lk.slice(0, 4)}_{{$random}}`.toLowerCase();
             }
             finding.fieldUpdates.push({ fieldName: key, isUnique: true });
             totalFieldsUpdated++;
@@ -519,7 +519,7 @@ export class RefineAgent {
                 }
               }
             } else {
-              bodyClone[cleanFieldName] = 'valid_argus_value';
+              bodyClone[cleanFieldName] = 'valid_qawire_value';
             }
 
             finding.fieldUpdates.push({ fieldName: cleanFieldName, required: true });

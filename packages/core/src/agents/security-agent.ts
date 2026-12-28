@@ -87,7 +87,7 @@ export class SecurityAgent {
             path: ep.path,
             headers: {
               ...(isMutation ? { 'Content-Type': 'application/json' } : {}),
-              Authorization: 'Bearer invalid_forged_token_argus_security_probe_xyz',
+              Authorization: 'Bearer invalid_forged_token_qawire_security_probe_xyz',
             },
             body: isMutation ? bodyPayload : undefined,
           },

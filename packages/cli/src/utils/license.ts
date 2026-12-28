@@ -6,7 +6,7 @@ import {
 import type { LicenseStatus } from '@qawire/shared';
 
 export function getCliLicenseStatus(): LicenseStatus {
-  const envKey = (process.env.QAWIRE_LICENSE_KEY || process.env.ARGUS_LICENSE_KEY || '').trim();
+  const envKey = (process.env.QAWIRE_LICENSE_KEY || '').trim();
   if (envKey) {
     return buildSignedLicenseStatus(envKey, 'env', false);
   }

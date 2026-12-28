@@ -33,8 +33,8 @@ export const BlueprintEndpointSchema = z.object({
   responseSchema: z.any().optional(),
 });
 
-export const ArgusBlueprintSchema = z.object({
-  argusVersion: z.literal('1.0'),
+export const QawireBlueprintSchema = z.object({
+  qawireVersion: z.literal('1.0'),
   generatedBy: z.string(),
   generatedAt: z.string(),
   project: z.object({

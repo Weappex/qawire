@@ -32,7 +32,7 @@ function fromBase64Url(input: string): Buffer {
 }
 
 function getEffectivePublicKey(override?: string): string {
-  const envKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY || process.env.ARGUS_LICENSE_PUBLIC_KEY;
+  const envKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY;
   if (override && override.trim()) return override.trim();
   if (envKey && envKey.trim()) return envKey.replace(/\\n/g, '\n').trim();
   return DEFAULT_QAWIRE_PUBLIC_KEY_PEM;
@@ -98,7 +98,7 @@ export function verifyLicenseKey(
   const trimmed = (token || '').trim();
   const parts = trimmed.split('.');
   const prefix = parts[0];
-  if (parts.length !== 3 || (prefix !== 'QAWIRE1' && prefix !== 'ARGUS1')) {
+  if (parts.length !== 3 || prefix !== 'QAWIRE1') {
     return {
       valid: false,
       expired: false,

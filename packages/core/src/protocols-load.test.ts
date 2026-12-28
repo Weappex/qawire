@@ -18,7 +18,7 @@ import {
 
 const TEST_PROTO = `
 syntax = "proto3";
-package argustest;
+package qawiretest;
 
 service EchoService {
   rpc EchoUnary (EchoRequest) returns (EchoReply);
@@ -129,7 +129,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
 
     const grpcObj = grpc.loadPackageDefinition(pkgDef) as any;
     grpcServer = new grpc.Server();
-    grpcServer.addService(grpcObj.argustest.EchoService.service, {
+    grpcServer.addService(grpcObj.qawiretest.EchoService.service, {
       EchoUnary: (call: any, callback: any) => {
         const authSeen = String(call.metadata.get('authorization')[0] || '');
         if (call.request.message === 'fail') {
@@ -324,7 +324,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
     const parser = new ProtoParser();
     const services = await parser.inspect({ protoContent: TEST_PROTO });
     expect(services).toHaveLength(1);
-    expect(services[0].fullName).toBe('argustest.EchoService');
+    expect(services[0].fullName).toBe('qawiretest.EchoService');
     expect(services[0].methods.map((m) => m.callType)).toEqual([
       'unary',
       'server_stream',
@@ -342,7 +342,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
 
     const unary = await runner.execute({
       target: `127.0.0.1:${grpcPort}`,
-      service: 'argustest.EchoService',
+      service: 'qawiretest.EchoService',
       method: 'EchoUnary',
       protoContent: TEST_PROTO,
       metadata: { authorization: 'Bearer {{JWT}}' },
@@ -358,7 +358,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
 
     const expectedErr = await runner.execute({
       target: `127.0.0.1:${grpcPort}`,
-      service: 'argustest.EchoService',
+      service: 'qawiretest.EchoService',
       method: 'EchoUnary',
       protoContent: TEST_PROTO,
       request: { message: 'fail', seq: 1 },
@@ -369,7 +369,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
 
     const serverStream = await runner.execute({
       target: `127.0.0.1:${grpcPort}`,
-      service: 'argustest.EchoService',
+      service: 'qawiretest.EchoService',
       method: 'EchoServerStream',
       protoContent: TEST_PROTO,
       request: { message: 'item', seq: 1 },
@@ -380,7 +380,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
 
     const clientStream = await runner.execute({
       target: `127.0.0.1:${grpcPort}`,
-      service: 'argustest.EchoService',
+      service: 'qawiretest.EchoService',
       method: 'EchoClientStream',
       protoContent: TEST_PROTO,
       requests: [
@@ -394,7 +394,7 @@ describe('Phase 5 Protocols & Load Testing Engines (Real Loopback)', () => {
 
     const bidi = await runner.execute({
       target: `127.0.0.1:${grpcPort}`,
-      service: 'argustest.EchoService',
+      service: 'qawiretest.EchoService',
       method: 'EchoBidiStream',
       protoContent: TEST_PROTO,
       requests: [

@@ -46,7 +46,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Rate limiting (configurable via QAWIRE_RATE_LIMIT_MAX)
   await app.register(rateLimit, {
-    max: parseInt(process.env.QAWIRE_RATE_LIMIT_MAX || process.env.ARGUS_RATE_LIMIT_MAX || '300', 10),
+    max: parseInt(process.env.QAWIRE_RATE_LIMIT_MAX || '300', 10),
     timeWindow: '1 minute',
     allowList: (req) => req.url.split('?')[0] === '/api/health',
   });

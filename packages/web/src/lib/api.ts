@@ -4,7 +4,7 @@ const API_KEY_STORAGE = 'qawire_api_key';
 function getStoredApiKey(): string {
   if (typeof window === 'undefined') return '';
   try {
-    return window.localStorage.getItem(API_KEY_STORAGE) || window.localStorage.getItem('argus_api_key') || '';
+    return window.localStorage.getItem(API_KEY_STORAGE) || '';
   } catch {
     return '';
   }

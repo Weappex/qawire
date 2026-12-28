@@ -71,10 +71,10 @@ function resolveRouteTemplate(
   constants: Map<string, string>
 ): string {
   if (!isInterpolated) return rawTemplate;
-  // 1. Temporarily protect escaped braces {{param}} -> __ARGUS_OPEN__param__ARGUS_CLOSE__
+  // 1. Temporarily protect escaped braces {{param}} -> __QAWIRE_OPEN__param__QAWIRE_CLOSE__
   let resolved = rawTemplate
-    .replace(/\{\{/g, '__ARGUS_OPEN__')
-    .replace(/\}\}/g, '__ARGUS_CLOSE__');
+    .replace(/\{\{/g, '__QAWIRE_OPEN__')
+    .replace(/\}\}/g, '__QAWIRE_CLOSE__');
 
   // 2. Replace interpolated expressions like {Constants.ModuleName} or {ModuleName}
   resolved = resolved.replace(/\{([^{}]+)\}/g, (full, expr) => {
@@ -89,8 +89,8 @@ function resolveRouteTemplate(
 
   // 3. Restore escaped route params {{__tenant__}} -> {__tenant__}
   return resolved
-    .replace(/__ARGUS_OPEN__/g, '{')
-    .replace(/__ARGUS_CLOSE__/g, '}');
+    .replace(/__QAWIRE_OPEN__/g, '{')
+    .replace(/__QAWIRE_CLOSE__/g, '}');
 }
 
 function extractSwaggerTag(block: string): string | null {

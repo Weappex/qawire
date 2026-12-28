@@ -88,8 +88,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     let storedTheme: string | null = null;
     let storedAccent: string | null = null;
     try {
-      storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) || window.localStorage.getItem('argus-theme');
-      storedAccent = window.localStorage.getItem(ACCENT_STORAGE_KEY) || window.localStorage.getItem('argus-accent');
+      storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      storedAccent = window.localStorage.getItem(ACCENT_STORAGE_KEY);
     } catch {
       storedTheme = null;
       storedAccent = null;

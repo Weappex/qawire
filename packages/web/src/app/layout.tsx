@@ -7,6 +7,13 @@ import { ThemeProvider } from '@/components/theme/theme-provider';
 export const metadata: Metadata = {
   title: 'Qawire — API Testing Platform',
   description: 'Contract discovery, scenario generation, and live API testing.',
+  icons: {
+    icon: [
+      { url: '/qawire-icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: 'any' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
 };
 
 const THEME_BOOTSTRAP_SCRIPT = `

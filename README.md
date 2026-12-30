@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/qawire-lockup-horizontal-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/qawire-lockup-horizontal-light.svg" />
+    <img alt="Qawire" src="./docs/assets/qawire-lockup-horizontal-dark.svg" height="64" />
+  </picture>
+</p>
+
 # Qawire — Local-First REST, gRPC, WebSocket/SignalR & Load Testing Platform
 
 > **One local-first workbench for contract discovery, stateful multi-persona security testing, gRPC (`v1`/`v1alpha`), WebSocket/SignalR (`0x1E`), high-concurrency load benchmarks, post-test frontend integration guides, and 37 Zero-LLM MCP tools for AI coding agents.**

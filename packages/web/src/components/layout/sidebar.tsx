@@ -9,9 +9,9 @@ import {
   PanelLeftOpen,
   Plus,
   Settings,
-  ShieldCheck,
   FolderGit2,
 } from 'lucide-react';
+import { QawireLogo } from '@/components/brand/qawire-logo';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 
@@ -85,9 +85,7 @@ export function Sidebar() {
               href="/"
               className="flex items-center gap-3 min-w-0 hover:opacity-90 transition-opacity"
             >
-              <div className="w-8 h-8 rounded-lg qawire-brand-mark flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
+              <QawireLogo size={32} className="shrink-0" />
               <div className="min-w-0">
                 <h1 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-50 flex items-center gap-1.5">
                   Qawire

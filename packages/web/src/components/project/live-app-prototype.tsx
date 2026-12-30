@@ -89,6 +89,7 @@ function formatCellDisplay(val: unknown): string {
 
 function readinessDotColor(r: EndpointReadiness): string {
   if (r === 'verified') return 'bg-emerald-500';
+  if (r === 'auth_verified') return 'bg-sky-500';
   if (r === 'degraded') return 'bg-amber-500';
   if (r === 'blocked') return 'bg-rose-500';
   return 'bg-slate-400';
@@ -647,11 +648,13 @@ export function LiveAppPrototype({ guide, language, onInspectCode }: LiveAppProt
                 <span className={isLight ? 'text-slate-800' : 'text-slate-200'}>
                   {scr.readiness === 'verified'
                     ? 'Verified Live'
-                    : scr.readiness === 'degraded'
-                      ? 'Slow / Partial'
-                      : scr.readiness === 'blocked'
-                        ? 'Backend Blocker'
-                        : 'Not Tested Yet'}
+                    : scr.readiness === 'auth_verified'
+                      ? 'Auth-Only Verified'
+                      : scr.readiness === 'degraded'
+                        ? 'Slow / Partial'
+                        : scr.readiness === 'blocked'
+                          ? 'Backend Blocker'
+                          : 'Not Tested Yet'}
                 </span>
               </div>
             </div>

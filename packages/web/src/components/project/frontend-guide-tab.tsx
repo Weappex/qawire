@@ -47,6 +47,12 @@ const READINESS_STYLES: Record<EndpointReadiness, { badge: string; dot: string; 
     label: 'Ready',
     labelAr: 'جاهزة',
   },
+  auth_verified: {
+    badge: 'bg-sky-500/15 text-sky-300 border border-sky-500/30',
+    dot: 'bg-sky-400',
+    label: 'Auth Verified',
+    labelAr: 'تحقق صلاحية فقط',
+  },
   degraded: {
     badge: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
     dot: 'bg-amber-400',

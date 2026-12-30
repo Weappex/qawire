@@ -20,6 +20,7 @@ export const LoadHttpTargetSchema = z.object({
   body: z.any().optional(),
   weight: z.number().positive().max(1000).optional().default(1),
   expectedStatus: z.union([z.number().int().min(100).max(599), z.array(z.number().int().min(100).max(599))]).optional(),
+  expectedStatuses: z.array(z.number().int().min(100).max(599)).optional(),
 });
 
 export const LoadWsTargetSchema = z.object({
@@ -47,6 +48,7 @@ export const LoadThresholdsSchema = z.object({
   maxP99Ms: z.number().positive().max(60000).optional(),
   maxErrorRatePct: z.number().min(0).max(100).optional(),
   minRps: z.number().min(0).max(100000).optional(),
+  warnOnZero2xx: z.boolean().optional(),
 });
 
 export const LoadProfileConfigSchema = z
@@ -55,6 +57,7 @@ export const LoadProfileConfigSchema = z
     targetProtocol: z.enum(['http', 'websocket', 'grpc']).default('http'),
     stages: z.array(LoadStageSchema).min(1).max(20),
     maxVus: z.number().int().min(1).max(MAX_LOAD_VUS).optional().default(50),
+    maxRps: z.number().int().min(1).max(MAX_LOAD_RPS).optional(),
     requestTimeoutMs: z.number().int().min(100).max(60000).optional().default(10000),
     thinkTimeMs: z.number().int().min(0).max(10000).optional().default(0),
     targets: z.array(LoadTargetSchema).min(1, 'At least one target is required').max(50),

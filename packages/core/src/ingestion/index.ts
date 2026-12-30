@@ -50,11 +50,20 @@ export class IngestionManager {
       }
 
       case 'blueprint': {
-        const raw =
-          typeof options.sourceValue === 'string'
-            ? JSON.parse(options.sourceValue)
-            : options.sourceValue;
-        return raw as ApiBlueprint;
+        if (typeof options.sourceValue === 'string') {
+          const trimmed = options.sourceValue.trim();
+          if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+            throw new Error(
+              `Invalid blueprint JSON in sourceValue (got "${trimmed.slice(0, 48)}"). For blueprint projects, provide a JSON blueprint object/string or use the project's stored blueprint.`
+            );
+          }
+          try {
+            return JSON.parse(trimmed) as ApiBlueprint;
+          } catch (err: any) {
+            throw new Error(`Failed to parse blueprint JSON: ${err?.message || String(err)}`);
+          }
+        }
+        return options.sourceValue as ApiBlueprint;
       }
 
       case 'code': {

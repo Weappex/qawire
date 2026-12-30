@@ -37,7 +37,7 @@ import {
   persistRunExecutionResults,
 } from '../services/analysis.service.js';
 import { maskProjectSecrets } from '../services/secrets.js';
-import { assertSafeTargetUrl, assertSafeWorkspacePath } from '../services/security-guards.js';
+import { assertSafeTargetUrl, assertSafeWorkspacePath, SecurityGuardError } from '../services/security-guards.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { dispatchProjectWebhooks } from '../services/webhook.service.js';
 import { isRunCancelled, clearRunCancellation } from '../services/run-registry.js';
@@ -848,22 +848,58 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
       return reply.status(404).send({ success: false, error: 'Project not found' });
     }
 
-    try {
-      // Step 1: Scan (shared atomic upserter prevents field duplication)
-      const ingestionManager = new IngestionManager();
-      const blueprint = await ingestionManager.ingest({
-        projectId: id,
-        sourceType: (project.sourceType as any) || 'url',
-        sourceValue: project.sourceValue || project.baseUrl,
-        baseUrl: project.baseUrl,
-      });
+    if (project.sourceType === 'code' && project.sourceValue) {
+      assertSafeWorkspacePath(project.sourceValue);
+    } else if (project.sourceValue && /^https?:/i.test(project.sourceValue)) {
+      assertSafeTargetUrl(project.sourceValue);
+    }
+    assertSafeTargetUrl(project.baseUrl);
 
-      const scanStats = await upsertScannedBlueprint(id, blueprint);
+    try {
+      // Step 1: Scan (shared atomic upserter prevents field duplication; reuse stored blueprint for blueprint projects)
+      let scanStats: {
+        totalEndpoints: number;
+        endpointsSaved: number;
+        newEndpoints: number;
+        updatedEndpoints: number;
+        fieldsDiscovered: number;
+        snapshotId: string | null;
+        drift: any;
+      };
+      let reconstructedBlueprint: ApiBlueprint;
+
+      if (project.sourceType === 'blueprint') {
+        const built = await buildProjectBlueprint(project);
+        reconstructedBlueprint = built.blueprint;
+        scanStats = {
+          totalEndpoints: reconstructedBlueprint.endpoints.length,
+          endpointsSaved: reconstructedBlueprint.endpoints.length,
+          newEndpoints: 0,
+          updatedEndpoints: 0,
+          fieldsDiscovered: reconstructedBlueprint.endpoints.reduce(
+            (acc, ep) => acc + (ep.fields?.length || 0),
+            0
+          ),
+          snapshotId: null,
+          drift: null,
+        };
+      } else {
+        const ingestionManager = new IngestionManager();
+        const blueprint = await ingestionManager.ingest({
+          projectId: id,
+          sourceType: (project.sourceType as any) || 'url',
+          sourceValue: project.sourceValue || project.baseUrl,
+          baseUrl: project.baseUrl,
+        });
+
+        scanStats = await upsertScannedBlueprint(id, blueprint);
+        const built = await buildProjectBlueprint(project);
+        reconstructedBlueprint = built.blueprint;
+      }
 
       // Step 2: Analyze (using persisted LLM settings when useAi=true, or fast deterministic heuristics when useAi=false)
       const llmConfig = useAi ? await getActiveLLMConfig() : {};
       const orchestrator = new AgentOrchestrator(llmConfig);
-      const { blueprint: reconstructedBlueprint } = await buildProjectBlueprint(project);
 
       const analysisResult = await orchestrator.processBlueprint(id, reconstructedBlueprint, {
         domain: (project.domain as any) || 'ecommerce',
@@ -975,6 +1011,15 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
         },
       });
     } catch (err: any) {
+      if (err instanceof SecurityGuardError || err?.statusCode === 403 || err?.statusCode === 400) {
+        return reply.status(err.statusCode).send({
+          success: false,
+          error: {
+            code: err.code || 'SECURITY_POLICY_VIOLATION',
+            message: err.message,
+          },
+        });
+      }
       request.log.error(err);
       return reply.status(500).send({
         success: false,

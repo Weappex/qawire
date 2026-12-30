@@ -355,10 +355,51 @@ export class ExecutionStateMachine {
   }
 
   /**
-   * Interpolate path, headers, and body with stored state variables.
-   * Handles both `{{variableName}}` (Mustache template) and `{variableName}` (URL path param).
+   * Check whether a state key can be resolved from stored variables, tenant aliases, or entity resolvers.
    */
-  interpolate(input: string): string {
+  private hasResolvableStateKey(rawKey: string): boolean {
+    const key = rawKey.trim();
+    const stateKey = key.startsWith('state:') ? key.slice(6).trim() : key;
+    if (!stateKey) return true;
+    const lowerStateKey = stateKey.toLowerCase();
+    if (this.variables.has(stateKey)) return true;
+    if (lowerStateKey.includes('tenant') && this.resolveTenantVar(stateKey)) return true;
+    if (this.resolveEntityVar(lowerStateKey)) return true;
+    for (const k of this.variables.keys()) {
+      if (k.toLowerCase() === lowerStateKey) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Return required state keys declared on a scenario that cannot currently be resolved.
+   */
+  findMissingRequiredStateKeys(requiresState?: Record<string, any> | null): string[] {
+    if (!requiresState || typeof requiresState !== 'object') return [];
+    const missing: string[] = [];
+    for (const [k, v] of Object.entries(requiresState)) {
+      if (v === false || v === null || v === undefined) continue;
+      const keyToCheck = typeof v === 'string' && v.trim() && v.trim().startsWith('{{')
+        ? v.trim().replace(/^\{\{\s*|\s*\}\}$/g, '')
+        : k;
+      if (!this.hasResolvableStateKey(keyToCheck)) {
+        missing.push(k);
+      }
+    }
+    return Array.from(new Set(missing));
+  }
+
+  /**
+   * Interpolate path, headers, and body with stored state variables, returning unresolved variable names.
+   * When `allowFakeUuidFallback` is false, unresolved `{{state:*_ID}}` keys are NOT replaced with
+   * fabricated `11111111-...` UUIDs and are reported in `unresolved` instead.
+   */
+  interpolateWithReport(
+    input: string,
+    options?: { allowFakeUuidFallback?: boolean }
+  ): { value: string; unresolved: string[] } {
+    const allowFakeUuidFallback = options?.allowFakeUuidFallback !== false;
+    const unresolved = new Set<string>();
     let output = input;
 
     // 1. Double curly braces FIRST: {{variableName}} or {{$generator}} or {{state:...}}
@@ -409,13 +450,15 @@ export class ExecutionStateMachine {
           }
         }
 
-        // Safe UUID fallback when an entity ID state variable hasn't been produced yet
+        // Safe UUID fallback when allowed and an entity ID state variable hasn't been produced yet
         if (stateKey === 'LAST_ID' && this.variables.has('LAST_ID')) {
           return String(this.variables.get('LAST_ID'));
         }
-        if (stateKey.endsWith('_ID') || lowerStateKey.endsWith('id')) {
+        if (allowFakeUuidFallback && (stateKey.endsWith('_ID') || lowerStateKey.endsWith('id'))) {
           return '11111111-1111-1111-1111-111111111111';
         }
+        unresolved.add(stateKey);
+        return match;
       }
 
       // Entity-specific heuristic lookup
@@ -439,6 +482,7 @@ export class ExecutionStateMachine {
         }
       }
 
+      unresolved.add(key);
       return match;
     });
 
@@ -470,7 +514,15 @@ export class ExecutionStateMachine {
     // Clean up any stray trailing curly braces accidentally attached to UUIDs
     output = output.replace(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}+/g, '$1');
 
-    return output;
+    return { value: output, unresolved: Array.from(unresolved) };
+  }
+
+  /**
+   * Interpolate path, headers, and body with stored state variables.
+   * Handles both `{{variableName}}` (Mustache template) and `{variableName}` (URL path param).
+   */
+  interpolate(input: string): string {
+    return this.interpolateWithReport(input, { allowFakeUuidFallback: true }).value;
   }
 
   /**
@@ -493,36 +545,58 @@ export class ExecutionStateMachine {
   }
 
   /**
+   * Interpolate an object (headers, body, query) and report any unresolved `{{...}}` placeholders.
+   */
+  interpolateObjectWithReport(
+    obj: any,
+    options?: { preserveTypes?: boolean; allowFakeUuidFallback?: boolean }
+  ): { value: any; unresolved: string[] } {
+    const unresolved = new Set<string>();
+    const preserveTypes = options?.preserveTypes !== false;
+    const allowFakeUuidFallback = options?.allowFakeUuidFallback !== false;
+
+    const visit = (val: any): any => {
+      if (val === null || val === undefined) return val;
+      if (typeof val === 'string') {
+        if (preserveTypes) {
+          const exactMatch = val.trim().match(/^\{\{\s*([^{}]+?)\s*\}\}$/);
+          if (exactMatch) {
+            const raw = this.resolveRawStateValue(exactMatch[1]);
+            if (raw.found && raw.value !== undefined && raw.value !== null && typeof raw.value !== 'string') {
+              return raw.value;
+            }
+          }
+        }
+        const rep = this.interpolateWithReport(val, { allowFakeUuidFallback });
+        for (const u of rep.unresolved) unresolved.add(u);
+        return rep.value;
+      }
+      if (Array.isArray(val)) {
+        return val.map((item) => visit(item));
+      }
+      if (typeof val === 'object') {
+        const res: Record<string, any> = {};
+        for (const [k, v] of Object.entries(val)) {
+          res[k] = visit(v);
+        }
+        return res;
+      }
+      return val;
+    };
+
+    return { value: visit(obj), unresolved: Array.from(unresolved) };
+  }
+
+  /**
    * Interpolate an object (headers, body, query).
    * Preserves native JSON types (number/boolean/array/object) when a string value is a standalone
    * `{{state:VAR}}` placeholder unless `preserveTypes: false` (e.g. HTTP headers).
    */
   interpolateObject(obj: any, options?: { preserveTypes?: boolean }): any {
-    if (obj === null || obj === undefined) return obj;
-    const preserveTypes = options?.preserveTypes !== false;
-    if (typeof obj === 'string') {
-      if (preserveTypes) {
-        const exactMatch = obj.trim().match(/^\{\{\s*([^{}]+?)\s*\}\}$/);
-        if (exactMatch) {
-          const raw = this.resolveRawStateValue(exactMatch[1]);
-          if (raw.found && raw.value !== undefined && raw.value !== null && typeof raw.value !== 'string') {
-            return raw.value;
-          }
-        }
-      }
-      return this.interpolate(obj);
-    }
-    if (Array.isArray(obj)) {
-      return obj.map((item) => this.interpolateObject(item, options));
-    }
-    if (typeof obj === 'object') {
-      const res: Record<string, any> = {};
-      for (const [k, v] of Object.entries(obj)) {
-        res[k] = this.interpolateObject(v, options);
-      }
-      return res;
-    }
-    return obj;
+    return this.interpolateObjectWithReport(obj, {
+      ...options,
+      allowFakeUuidFallback: true,
+    }).value;
   }
 
   /**

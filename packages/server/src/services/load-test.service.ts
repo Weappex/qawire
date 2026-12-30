@@ -207,22 +207,30 @@ export class LoadTestService {
       rawConfig = LoadProfileConfigSchema.parse(parsed.config);
     }
 
-    // Open-Core license check: Community allows up to 15 VUs / 50 RPS
+    // Open-Core license check: Community allows up to 15 VUs / 50 RPS across ALL modes (including staged_vus)
     const effectiveRequestedVus = Math.max(
       rawConfig.maxVus || 0,
       ...(Array.isArray(rawConfig.stages)
         ? rawConfig.stages.map((s) => Number((s as any).target ?? (s as any).targetVus ?? 0))
         : [])
     );
-    const effectiveRequestedRps =
+    const effectiveRequestedRps = Math.max(
+      rawConfig.maxRps || 0,
       rawConfig.mode === 'constant_rps'
         ? Math.max(
             ...(Array.isArray(rawConfig.stages)
               ? rawConfig.stages.map((s) => Number((s as any).target ?? 0))
               : [0])
           )
-        : 0;
+        : 0
+    );
     await licenseService.assertLoadLimits(effectiveRequestedVus, effectiveRequestedRps);
+    const licenseStatus = await licenseService.getStatus();
+    const effectiveMaxRps = !licenseStatus.features.load_high_concurrency
+      ? rawConfig.maxRps !== undefined
+        ? Math.min(rawConfig.maxRps, licenseStatus.limits.maxRps)
+        : licenseStatus.limits.maxRps
+      : rawConfig.maxRps;
 
     const effectiveCtx = resolveEffectiveExecutionContext(project);
     const probeUrls = rawConfig.targets
@@ -259,6 +267,7 @@ export class LoadTestService {
 
     const resolvedConfig: LoadProfileConfig = {
       ...rawConfig,
+      ...(effectiveMaxRps !== undefined ? { maxRps: effectiveMaxRps } : {}),
       targets: resolvedTargets,
       headers: envelope.headers,
       variables: mergedVariables,

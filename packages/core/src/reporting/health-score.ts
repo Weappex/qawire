@@ -19,7 +19,7 @@ export class HealthScoreCalculator {
    */
   calculate(
     results: TestResult[],
-    scenarios?: Array<{ id: string; category?: string | null }>
+    scenarios?: Array<{ id: string; category?: string | null; priority?: string | null }>
   ): HealthScoreBreakdown {
     if (results.length === 0) {
       return { score: 100, passRate: 100, validationScore: 100, securityScore: 100, performanceScore: 100 };
@@ -31,16 +31,21 @@ export class HealthScoreCalculator {
     }
 
     const categoryByScenarioId = new Map<string, string>();
+    const priorityByScenarioId = new Map<string, string>();
     if (scenarios) {
       for (const sc of scenarios) {
         if (sc.id && sc.category) {
           categoryByScenarioId.set(sc.id, sc.category);
         }
+        if (sc.id && sc.priority) {
+          priorityByScenarioId.set(sc.id, sc.priority);
+        }
       }
     }
 
     const total = activeResults.length;
-    const passed = activeResults.filter((r) => r.status === 'passed').length;
+    const passedResults = activeResults.filter((r) => r.status === 'passed');
+    const passed = passedResults.length;
     const passRate = Math.round((passed / total) * 100);
 
     // Validation tests (by scenario category metadata or legacy scenarioId naming)
@@ -84,16 +89,32 @@ export class HealthScoreCalculator {
       securityScore = 100;
     }
 
-    // Performance tests (latency < 1000ms)
-    const fastResponses = activeResults.filter((r) => r.duration < 1000).length;
-    const performanceScore = Math.round((fastResponses / total) * 100);
+    // Performance tests (latency < 1000ms) computed strictly from passing/valid responses
+    const fastPassing = passedResults.filter((r) => r.duration < 1000).length;
+    const performanceScore =
+      passedResults.length > 0 ? Math.round((fastPassing / passedResults.length) * 100) : 0;
 
-    const compositeScore = Math.round(
+    let compositeScore = Math.round(
       passRate * 0.40 +
       validationScore * 0.25 +
       securityScore * 0.20 +
       performanceScore * 0.15
     );
+
+    // Cap score at 75 when any critical or happy-path scenario fails (prevents 90+ scores on broken auth/core routes)
+    const hasCriticalOrHappyFailure = activeResults.some((r) => {
+      if (r.status === 'passed') return false;
+      const cat = r.scenarioId ? categoryByScenarioId.get(r.scenarioId) : undefined;
+      const prio = r.scenarioId ? priorityByScenarioId.get(r.scenarioId) : undefined;
+      return (
+        cat === 'happy' ||
+        prio === 'critical' ||
+        Boolean(r.scenarioId && r.scenarioId.toLowerCase().includes('happy'))
+      );
+    });
+    if (hasCriticalOrHappyFailure) {
+      compositeScore = Math.min(compositeScore, 75);
+    }
 
     return {
       score: Math.min(100, Math.max(0, compositeScore)),

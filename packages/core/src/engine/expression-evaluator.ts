@@ -262,17 +262,29 @@ class Parser {
           }
           break;
         case '>':
-          left = Number(left) > Number(right);
-          break;
         case '>=':
-          left = Number(left) >= Number(right);
-          break;
         case '<':
-          left = Number(left) < Number(right);
+        case '<=': {
+          const toFiniteNumber = (v: any): number | null => {
+            if (v === null || v === undefined || typeof v === 'boolean' || v === '') return null;
+            const n = Number(v);
+            return Number.isFinite(n) ? n : null;
+          };
+          const ln = toFiniteNumber(left);
+          const rn = toFiniteNumber(right);
+          if (ln === null || rn === null) {
+            left = false;
+          } else if (op === '>') {
+            left = ln > rn;
+          } else if (op === '>=') {
+            left = ln >= rn;
+          } else if (op === '<') {
+            left = ln < rn;
+          } else {
+            left = ln <= rn;
+          }
           break;
-        case '<=':
-          left = Number(left) <= Number(right);
-          break;
+        }
         case 'contains':
           left = Array.isArray(left)
             ? left.includes(right)
@@ -424,9 +436,15 @@ class Parser {
         return Math.max(...args.map(Number));
       case 'len': {
         const target = args[0];
-        if (Array.isArray(target) || typeof target === 'string') return target.length;
-        if (target && typeof target === 'object') return Object.keys(target).length;
-        return 0;
+        if (target === null || target === undefined) return NaN;
+        if (Array.isArray(target)) return target.length;
+        if (typeof target === 'string') {
+          // Empty or plain-text raw HTTP bodies (e.g., 401 "" or "Unauthorized") are not valid JSON collections
+          if (target === this.ctx.responseBody) return NaN;
+          return target.length;
+        }
+        if (typeof target === 'object') return Object.keys(target).length;
+        return NaN;
       }
       case 'sum': {
         const list = args[0];

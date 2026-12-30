@@ -100,12 +100,9 @@ export function evaluateLoadThresholds(
   summary: Omit<LoadRunSummary, 'thresholds' | 'passedThresholds'>,
   thresholds?: LoadThresholds
 ): { thresholds: LoadThresholdVerdict[]; passedThresholds: boolean } {
-  if (!thresholds) {
-    return { thresholds: [], passedThresholds: true };
-  }
   const verdicts: LoadThresholdVerdict[] = [];
 
-  if (thresholds.maxP95Ms !== undefined) {
+  if (thresholds?.maxP95Ms !== undefined) {
     verdicts.push({
       metric: 'P95 Latency',
       threshold: thresholds.maxP95Ms,
@@ -114,7 +111,7 @@ export function evaluateLoadThresholds(
       unit: 'ms',
     });
   }
-  if (thresholds.maxP99Ms !== undefined) {
+  if (thresholds?.maxP99Ms !== undefined) {
     verdicts.push({
       metric: 'P99 Latency',
       threshold: thresholds.maxP99Ms,
@@ -123,7 +120,7 @@ export function evaluateLoadThresholds(
       unit: 'ms',
     });
   }
-  if (thresholds.maxErrorRatePct !== undefined) {
+  if (thresholds?.maxErrorRatePct !== undefined) {
     verdicts.push({
       metric: 'Error Rate',
       threshold: thresholds.maxErrorRatePct,
@@ -132,13 +129,30 @@ export function evaluateLoadThresholds(
       unit: '%',
     });
   }
-  if (thresholds.minRps !== undefined) {
+  if (thresholds?.minRps !== undefined) {
     verdicts.push({
       metric: 'Average RPS',
       threshold: thresholds.minRps,
       actual: summary.avgRps,
       passed: summary.avgRps >= thresholds.minRps,
       unit: 'req/s',
+    });
+  }
+
+  // Never silently pass green when 100% of HTTP requests returned non-2xx failures
+  const hasZero2xxWarning = Array.isArray(summary.warnings) && summary.warnings.some((w) => w.includes('0% 2xx'));
+  if (
+    hasZero2xxWarning &&
+    summary.totalRequests > 0 &&
+    summary.failedRequests === summary.totalRequests &&
+    thresholds?.maxErrorRatePct === undefined
+  ) {
+    verdicts.push({
+      metric: '2xx Success Rate',
+      threshold: 1,
+      actual: 0,
+      passed: false,
+      unit: '%',
     });
   }
 
@@ -170,6 +184,8 @@ export class LoadRunner {
     let totalRequests = 0;
     let successfulRequests = 0;
     let failedRequests = 0;
+    let httpRequestCount = 0;
+    let http2xxCount = 0;
     let totalBytes = 0;
     let windowRequests = 0;
     let windowBytes = 0;
@@ -313,13 +329,22 @@ export class LoadRunner {
 
         const codeKey = String(res.statusCode);
         statusCodes[codeKey] = (statusCodes[codeKey] || 0) + 1;
+        httpRequestCount++;
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          http2xxCount++;
+        }
 
-        const expected = httpTarget.expectedStatus;
-        const isOk = Array.isArray(expected)
-          ? expected.includes(res.statusCode)
-          : expected !== undefined
-            ? res.statusCode === expected
-            : res.statusCode >= 200 && res.statusCode < 400;
+        const expectedList =
+          Array.isArray(httpTarget.expectedStatuses) && httpTarget.expectedStatuses.length > 0
+            ? httpTarget.expectedStatuses
+            : Array.isArray(httpTarget.expectedStatus)
+              ? httpTarget.expectedStatus
+              : httpTarget.expectedStatus !== undefined
+                ? [httpTarget.expectedStatus]
+                : null;
+        const isOk = expectedList
+          ? expectedList.includes(res.statusCode)
+          : res.statusCode >= 200 && res.statusCode < 400;
 
         if (isOk) {
           successfulRequests++;
@@ -382,6 +407,36 @@ export class LoadRunner {
 
     try {
       const deadlineMs = startMs + totalDurationSec * 1000;
+      const maxRpsCap = config.maxRps && config.maxRps > 0 ? config.maxRps : 0;
+      let nextTokenTimeMs = performance.now();
+
+      const acquireRpsSlot = async (): Promise<boolean> => {
+        if (maxRpsCap <= 0) return !runController.signal.aborted && Date.now() < deadlineMs;
+        const intervalMs = 1000 / maxRpsCap;
+        const now = performance.now();
+        const scheduled = Math.max(now, nextTokenTimeMs);
+        nextTokenTimeMs = scheduled + intervalMs;
+        const waitMs = scheduled - now;
+        if (waitMs > 0) {
+          if (Date.now() + waitMs >= deadlineMs) return false;
+          await new Promise<void>((resolve) => {
+            if (runController.signal.aborted) {
+              resolve();
+              return;
+            }
+            const t = setTimeout(() => {
+              runController.signal.removeEventListener('abort', onAbort);
+              resolve();
+            }, waitMs);
+            const onAbort = () => {
+              clearTimeout(t);
+              resolve();
+            };
+            runController.signal.addEventListener('abort', onAbort, { once: true });
+          });
+        }
+        return !runController.signal.aborted && Date.now() < deadlineMs;
+      };
 
       if (config.mode === 'staged_vus') {
         let desiredVus = 0;
@@ -394,6 +449,7 @@ export class LoadRunner {
           if (activeVus > peakVus) peakVus = activeVus;
           const p = (async () => {
             while (!runController.signal.aborted && Date.now() < deadlineMs && runningVus <= desiredVus) {
+              if (!(await acquireRpsSlot())) break;
               await executeSingleIteration();
               if (thinkTimeMs > 0 && !runController.signal.aborted && Date.now() < deadlineMs) {
                 await new Promise((r) => setTimeout(r, thinkTimeMs));
@@ -425,7 +481,8 @@ export class LoadRunner {
 
         while (!runController.signal.aborted && Date.now() < deadlineMs) {
           const elapsedSec = (Date.now() - startMs) / 1000;
-          const targetRps = Math.max(1, computeTargetAtSecond(config, elapsedSec));
+          const rawTargetRps = Math.max(1, computeTargetAtSecond(config, elapsedSec));
+          const targetRps = maxRpsCap > 0 ? Math.min(rawTargetRps, maxRpsCap) : rawTargetRps;
           const intervalMs = 1000 / targetRps;
           const now = performance.now();
 
@@ -460,6 +517,15 @@ export class LoadRunner {
       const errorRatePct =
         totalRequests > 0 ? Math.round((failedRequests / totalRequests) * 10000) / 100 : 0;
 
+      const warnings: string[] = [];
+      const twoXxRatePct =
+        httpRequestCount > 0 ? Math.round((http2xxCount / httpRequestCount) * 10000) / 100 : undefined;
+      if (httpRequestCount > 0 && http2xxCount === 0 && thresholds?.warnOnZero2xx !== false) {
+        warnings.push(
+          '0% 2xx HTTP responses received (all requests returned non-2xx status codes). Verify authentication, base URL, or target expectedStatuses.'
+        );
+      }
+
       const baseSummary = {
         totalRequests,
         successfulRequests,
@@ -476,6 +542,8 @@ export class LoadRunner {
         errorBuckets: Array.from(errorCounts.entries())
           .map(([error, count]) => ({ error, count }))
           .sort((a, b) => b.count - a.count),
+        ...(twoXxRatePct !== undefined ? { twoXxRatePct } : {}),
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
 
       const { thresholds: verdicts, passedThresholds } = evaluateLoadThresholds(baseSummary, thresholds);

@@ -258,6 +258,35 @@ export const QAWIRE_TOOLS = [
           description:
             'Optional substring filter on endpoint path or controller name (e.g. "DiscretePO" or "/api/v1/students") to test a specific controller/resource',
         },
+        excludeFlowSteps: {
+          type: 'boolean',
+          description:
+            'When true, exclude flow_step scenarios (flow_id IS NOT NULL) so filtered runs only execute standalone scenarios',
+        },
+        standaloneOnly: {
+          type: 'boolean',
+          description: 'Alias for excludeFlowSteps: run only standalone scenarios without flow steps',
+        },
+        includeDependencies: {
+          type: 'boolean',
+          description:
+            'When true, transitively pull missing dependsOn prerequisite scenarios into filtered runs instead of skipping dependents',
+        },
+        scenarioIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional explicit list of scenario IDs to execute',
+        },
+        tags: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional list of scenario tags to filter execution',
+        },
+        skipUnresolvedState: {
+          type: 'boolean',
+          description:
+            'When true, skip scenarios with unresolved {{state:*}} placeholders or missing requiresState keys instead of sending fake 11111111-... UUIDs or literal templates',
+        },
         variables: {
           type: 'object',
           description:

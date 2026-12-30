@@ -229,23 +229,32 @@ function toDisplayName(raw: string): string {
     .join(' ');
 }
 
-const PUBLIC_BOOTSTRAP_PATH_PATTERNS = [
+const PUBLIC_AUTH_BOOTSTRAP_PATTERNS = [
   /\/auth\/(login|signin|register|signup|refresh-token|refresh|forgot-password|reset-password|verify-email)\b/i,
   /\/identity\/(login|register|token|refresh)\b/i,
   /\/onboarding\/register\b/i,
   /\/(login|signin|signup|forgot-password|reset-password)\/?$/i,
-  /\/(health|healthz|ready|readyz|livez|ping|status|swagger|openapi)\b/i,
+];
+
+const PUBLIC_HEALTH_DOCS_PATTERNS = [
+  /^\/(?:(?:api\/)?v\d+(?:\.\d+)?\/|api\/)?(health|healthz|ready|readyz|livez|ping|status|swagger|openapi)(?:\/(?:live|ready|json|v\d+\/swagger\.json))?\/?$/i,
 ];
 
 /**
  * Returns true if an endpoint path represents a standard public bootstrap/auth/health route
  * that should NOT be flagged as broken auth when global OpenAPI security is inherited.
+ * Health/status/docs routes are strictly anchored to root/versioned root and GET/HEAD only.
  */
 export function isPublicBootstrapEndpoint(path: string, method?: string): boolean {
   const clean = String(path || '').split('?')[0].trim();
   if (!clean) return false;
-  if (method && method.toUpperCase() === 'OPTIONS') return true;
-  return PUBLIC_BOOTSTRAP_PATH_PATTERNS.some((re) => re.test(clean));
+  const upperMethod = method ? method.toUpperCase() : '';
+  if (upperMethod === 'OPTIONS') return true;
+  if (PUBLIC_AUTH_BOOTSTRAP_PATTERNS.some((re) => re.test(clean))) return true;
+  if (!upperMethod || upperMethod === 'GET' || upperMethod === 'HEAD') {
+    return PUBLIC_HEALTH_DOCS_PATTERNS.some((re) => re.test(clean));
+  }
+  return false;
 }
 
 /**

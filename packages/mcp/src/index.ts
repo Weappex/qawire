@@ -147,13 +147,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       case 'qawire_scan_api': {
         const result = await client.scanApi((args as any).projectId);
+        const savedCount =
+          result.endpointsSaved ?? result.endpointsFound ?? result.endpointsCount ?? result.length ?? 0;
+        const protoSuffix = result.protocols
+          ? ` (Protocols: ${result.protocols.grpcServices ?? 0} gRPC service(s), ${result.protocols.wsHubs ?? 0} WS/SignalR hub(s))`
+          : '';
         return {
           content: [
             {
               type: 'text',
               text: JSON.stringify(
                 {
-                  message: `API scanned successfully. ${result.endpointsCount || result.length || 0} endpoints mapped.`,
+                  message: `API scanned successfully. ${savedCount} endpoints mapped.${protoSuffix}`,
                   endpoints: result,
                 },
                 null,
@@ -214,10 +219,28 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'qawire_run_tests': {
-        const { projectId, categories, endpointFilter, variables, defaultHeaders } = args as any;
+        const {
+          projectId,
+          categories,
+          endpointFilter,
+          excludeFlowSteps,
+          standaloneOnly,
+          includeDependencies,
+          scenarioIds,
+          tags,
+          skipUnresolvedState,
+          variables,
+          defaultHeaders,
+        } = args as any;
         const result = await client.runTests(projectId, {
           categories,
           endpointFilter,
+          excludeFlowSteps,
+          standaloneOnly,
+          includeDependencies,
+          scenarioIds,
+          tags,
+          skipUnresolvedState,
           variables,
           defaultHeaders,
         });
@@ -233,10 +256,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                   runId: result.runId,
                   reportId: result.reportId,
                   htmlReportUrl: result.runId
-                    ? `http://localhost:3000/api/runs/${result.runId}/report?format=html`
+                    ? `${client.getBaseUrl()}/api/runs/${result.runId}/report?format=html`
                     : undefined,
                   markdownReportUrl: result.runId
-                    ? `http://localhost:3000/api/runs/${result.runId}/report?format=markdown`
+                    ? `${client.getBaseUrl()}/api/runs/${result.runId}/report?format=markdown`
                     : undefined,
                   status: result.status,
                   healthScore: result.healthScore,
@@ -293,7 +316,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     : 'Full Qawire Pipeline (Scan -> Deterministic Analyze -> Test -> Report) completed.',
                   htmlReportUrl:
                     result.test?.runId || result.runId
-                      ? `http://localhost:3000/api/runs/${result.test?.runId || result.runId}/report?format=html`
+                      ? `${client.getBaseUrl()}/api/runs/${result.test?.runId || result.runId}/report?format=html`
                       : undefined,
                   ...result,
                 },
@@ -624,7 +647,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 {
                   message: `Business Flow "${result.flowName || flowId}" completed (${result.passed}/${result.totalSteps} passed).`,
                   htmlReportUrl: result.runId
-                    ? `http://localhost:3000/api/runs/${result.runId}/report?format=html`
+                    ? `${client.getBaseUrl()}/api/runs/${result.runId}/report?format=html`
                     : undefined,
                   ...result,
                 },
@@ -652,7 +675,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 {
                   message: `Frontend Guide "${guide.id}" generated (${guide.summary.totalScreens} screens, ${guide.summary.verifiedEndpoints} verified, ${guide.summary.blockedEndpoints} blocked).`,
                   guideId: guide.id,
-                  htmlExportUrl: `${process.env.QAWIRE_SERVER_URL || 'http://localhost:4700'}/api/projects/${projectId}/frontend-guide/${guide.id}/export?format=html&stack=${guide.targetStack}`,
+                  htmlExportUrl: `${client.getBaseUrl()}/api/projects/${projectId}/frontend-guide/${guide.id}/export?format=html&stack=${guide.targetStack}`,
                   summary: guide.summary,
                   blockedEndpoints: guide.blockedEndpoints,
                   navigation: guide.navigation,

@@ -2,6 +2,24 @@ import { TestScenario } from '@qawire/shared';
 
 export class DagBuilder {
   /**
+   * Returns a map of scenarioId -> missing prerequisite scenario IDs that are referenced
+   * in `dependsOn` but absent from the provided execution slice.
+   */
+  findMissingDependencies(scenarios: TestScenario[]): Map<string, string[]> {
+    const scenarioIds = new Set(scenarios.map((s) => s.id));
+    const missing = new Map<string, string[]>();
+    for (const sc of scenarios) {
+      const missingDeps = (sc.dependsOn || []).filter(
+        (depId) => depId && depId !== sc.id && !scenarioIds.has(depId)
+      );
+      if (missingDeps.length > 0) {
+        missing.set(sc.id, Array.from(new Set(missingDeps)));
+      }
+    }
+    return missing;
+  }
+
+  /**
    * Sort scenarios into an optimal dependency execution order.
    * Guarantees that any scenario in `dependsOn` executes before downstream scenarios,
    * while prioritizing auth, critical priority, happy path, and creation methods.

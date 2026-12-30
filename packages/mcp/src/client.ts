@@ -31,6 +31,10 @@ export class QawireApiClient {
     this.apiKey = (config.apiKey || process.env.QAWIRE_API_KEY || '').trim();
   }
 
+  public getBaseUrl(): string {
+    return this.baseUrl;
+  }
+
   private async fetchWithDiagnostics(
     url: string,
     options: RequestInit = {},
@@ -98,7 +102,11 @@ export class QawireApiClient {
     const json = await res.json().catch(() => null);
 
     if (!res.ok) {
-      const msg = json?.error?.message || json?.error || json?.message || `HTTP ${res.status}: ${res.statusText}`;
+      const msg =
+        json?.error?.message ||
+        json?.message ||
+        (typeof json?.error === 'string' ? json.error : undefined) ||
+        `HTTP ${res.status}: ${res.statusText}`;
       throw new Error(`Qawire Server Error: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
     }
 
@@ -260,6 +268,12 @@ export class QawireApiClient {
     options: {
       categories?: string[];
       endpointFilter?: string;
+      excludeFlowSteps?: boolean;
+      standaloneOnly?: boolean;
+      includeDependencies?: boolean;
+      scenarioIds?: string[];
+      tags?: string[];
+      skipUnresolvedState?: boolean;
       variables?: Record<string, any>;
       defaultHeaders?: Record<string, string>;
     } = {}

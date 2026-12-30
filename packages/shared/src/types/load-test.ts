@@ -18,6 +18,7 @@ export interface LoadHttpTarget {
   body?: any;
   weight?: number;
   expectedStatus?: number | number[];
+  expectedStatuses?: number[];
 }
 
 export interface LoadWsTarget {
@@ -41,6 +42,7 @@ export interface LoadThresholds {
   maxP99Ms?: number;
   maxErrorRatePct?: number;
   minRps?: number;
+  warnOnZero2xx?: boolean;
 }
 
 export interface LoadProfileConfig {
@@ -48,6 +50,7 @@ export interface LoadProfileConfig {
   targetProtocol: LoadTargetProtocol;
   stages: LoadStage[];
   maxVus?: number;
+  maxRps?: number;
   requestTimeoutMs?: number;
   thinkTimeMs?: number;
   targets: LoadTarget[];
@@ -104,6 +107,8 @@ export interface LoadRunSummary {
   errorBuckets: Array<{ error: string; count: number }>;
   thresholds: LoadThresholdVerdict[];
   passedThresholds: boolean;
+  twoXxRatePct?: number;
+  warnings?: string[];
 }
 
 export interface SavedLoadProfile {

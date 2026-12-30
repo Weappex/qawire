@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { IngestionManager } from '@qawire/core';
 import { upsertScannedBlueprint } from '../services/analysis.service.js';
 import { protocolService } from '../services/protocol.service.js';
-import { assertSafeTargetUrl, assertSafeWorkspacePath } from '../services/security-guards.js';
+import { assertSafeTargetUrl, assertSafeWorkspacePath, SecurityGuardError } from '../services/security-guards.js';
 
 export const scanRoutes: FastifyPluginAsync = async (app) => {
   const ingestionManager = new IngestionManager();
@@ -40,14 +40,7 @@ export const scanRoutes: FastifyPluginAsync = async (app) => {
 
       // Best-effort protocol discovery (bounded by 3.5s so REST scans never block)
       let protocolsSummary: { grpcServices: number; wsHubs: number } | undefined;
-      if (project.sourceType === 'code' && project.sourceValue) {
-      assertSafeWorkspacePath(project.sourceValue);
-    } else if (project.sourceValue && /^https?:/i.test(project.sourceValue)) {
-      assertSafeTargetUrl(project.sourceValue);
-    }
-    assertSafeTargetUrl(project.baseUrl);
-
-    try {
+      try {
         const disc = await Promise.race([
           protocolService.discoverProtocols(id, {
             codebasePath: project.sourceType === 'code' ? project.sourceValue || undefined : undefined,
@@ -81,6 +74,15 @@ export const scanRoutes: FastifyPluginAsync = async (app) => {
         },
       });
     } catch (err: any) {
+      if (err instanceof SecurityGuardError || err?.statusCode === 403 || err?.statusCode === 400) {
+        return reply.status(err.statusCode).send({
+          success: false,
+          error: {
+            code: err.code || 'SECURITY_POLICY_VIOLATION',
+            message: err.message,
+          },
+        });
+      }
       return reply.status(500).send({
         success: false,
         error: `Scanning failed: ${err.message}`,

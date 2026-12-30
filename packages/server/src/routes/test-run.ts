@@ -17,6 +17,131 @@ import { getActiveExecutionSettings, persistRunExecutionResults } from '../servi
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { reportService } from '../services/report.service.js';
 
+export interface ScenarioRunFilterOptions {
+  categories?: string[];
+  endpointFilter?: string;
+  excludeFlowSteps?: boolean;
+  standaloneOnly?: boolean;
+  scenarioIds?: string[];
+  tags?: string[];
+  includeDependencies?: boolean;
+  skipUnresolvedState?: boolean;
+}
+
+export function selectScenariosForRun<
+  T extends {
+    id: string;
+    name?: string | null;
+    category?: string | null;
+    flowId?: string | null;
+    flowStepId?: string | null;
+    tags?: unknown;
+    dependsOn?: unknown;
+    request?: unknown;
+  },
+>(
+  allEnabledScenarios: T[],
+  options: ScenarioRunFilterOptions
+): {
+  scenarios: T[];
+  missingDependenciesByScenarioId: Record<string, string[]>;
+  isFiltered: boolean;
+} {
+  let scenarios = [...allEnabledScenarios];
+  let isFiltered = false;
+
+  if (options.excludeFlowSteps || options.standaloneOnly) {
+    isFiltered = true;
+    scenarios = scenarios.filter((s) => !s.flowId && !s.flowStepId);
+  }
+
+  if (Array.isArray(options.scenarioIds) && options.scenarioIds.length > 0) {
+    isFiltered = true;
+    const allowedIds = new Set(options.scenarioIds.map((x) => String(x).trim()).filter(Boolean));
+    scenarios = scenarios.filter((s) => allowedIds.has(s.id));
+  }
+
+  if (Array.isArray(options.categories) && options.categories.length > 0) {
+    isFiltered = true;
+    const allowedCats = new Set(options.categories.map((c) => c.toLowerCase()));
+    scenarios = scenarios.filter((s) => allowedCats.has((s.category || '').toLowerCase()));
+  }
+
+  if (Array.isArray(options.tags) && options.tags.length > 0) {
+    isFiltered = true;
+    const allowedTags = new Set(options.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean));
+    scenarios = scenarios.filter((s) => {
+      const scTags = Array.isArray(s.tags) ? s.tags : [];
+      return scTags.some((t) => allowedTags.has(String(t).trim().toLowerCase()));
+    });
+  }
+
+  if (options.endpointFilter && options.endpointFilter.trim()) {
+    isFiltered = true;
+    const needle = options.endpointFilter.trim().toLowerCase();
+    scenarios = scenarios.filter((s) => {
+      const reqPath = ((s.request as any)?.path || '').toLowerCase();
+      const scName = (s.name || '').toLowerCase();
+      return reqPath.includes(needle) || scName.includes(needle);
+    });
+  }
+
+  const allById = new Map(allEnabledScenarios.map((s) => [s.id, s]));
+  const selectedIds = new Set(scenarios.map((s) => s.id));
+
+  if (options.includeDependencies) {
+    const queue = [...scenarios];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const deps = Array.isArray(current.dependsOn) ? (current.dependsOn as string[]) : [];
+      for (const depId of deps) {
+        if (!depId || depId === current.id || selectedIds.has(depId)) continue;
+        const depScenario = allById.get(depId);
+        if (depScenario) {
+          selectedIds.add(depId);
+          scenarios.push(depScenario);
+          queue.push(depScenario);
+        }
+      }
+    }
+  }
+
+  const missingDependenciesByScenarioId: Record<string, string[]> = {};
+  for (const sc of scenarios) {
+    const deps = Array.isArray(sc.dependsOn) ? (sc.dependsOn as string[]) : [];
+    const missing = deps.filter((depId) => depId && depId !== sc.id && !selectedIds.has(depId));
+    if (missing.length > 0) {
+      missingDependenciesByScenarioId[sc.id] = Array.from(new Set(missing));
+    }
+  }
+
+  // Transitively mark dependents of skipped scenarios so they do not execute without upstream state
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const sc of scenarios) {
+      const deps = Array.isArray(sc.dependsOn) ? (sc.dependsOn as string[]) : [];
+      const blockedDeps = deps.filter(
+        (depId) =>
+          depId &&
+          depId !== sc.id &&
+          Object.prototype.hasOwnProperty.call(missingDependenciesByScenarioId, depId)
+      );
+      if (blockedDeps.length > 0) {
+        const existing = new Set(missingDependenciesByScenarioId[sc.id] || []);
+        const prevSize = existing.size;
+        for (const d of blockedDeps) existing.add(d);
+        if (existing.size > prevSize) {
+          missingDependenciesByScenarioId[sc.id] = Array.from(existing);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  return { scenarios, missingDependenciesByScenarioId, isFiltered };
+}
+
 export const testRunRoutes: FastifyPluginAsync = async (app) => {
   const healthCalculator = new HealthScoreCalculator();
 
@@ -29,6 +154,12 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       variables?: Record<string, any>;
       categories?: string[];
       endpointFilter?: string;
+      excludeFlowSteps?: boolean;
+      standaloneOnly?: boolean;
+      scenarioIds?: string[];
+      tags?: string[];
+      includeDependencies?: boolean;
+      skipUnresolvedState?: boolean;
       env?: string;
     };
   }>(
@@ -43,23 +174,23 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
         return reply.status(404).send({ success: false, error: 'Project not found' });
       }
 
-      let scenarios = await db.query.testScenarios.findMany({
+      const allScenarios = await db.query.testScenarios.findMany({
         where: and(eq(testScenarios.projectId, id), eq(testScenarios.enabled, true)),
       });
 
-      if (Array.isArray(req.body?.categories) && req.body!.categories.length > 0) {
-        const allowedCats = new Set(req.body!.categories.map((c) => c.toLowerCase()));
-        scenarios = scenarios.filter((s) => allowedCats.has((s.category || '').toLowerCase()));
-      }
-
-      if (req.body?.endpointFilter && req.body.endpointFilter.trim()) {
-        const needle = req.body.endpointFilter.trim().toLowerCase();
-        scenarios = scenarios.filter((s) => {
-          const reqPath = ((s.request as any)?.path || '').toLowerCase();
-          const scName = (s.name || '').toLowerCase();
-          return reqPath.includes(needle) || scName.includes(needle);
-        });
-      }
+      const { scenarios, missingDependenciesByScenarioId, isFiltered } = selectScenariosForRun(
+        allScenarios,
+        {
+          categories: req.body?.categories,
+          endpointFilter: req.body?.endpointFilter,
+          excludeFlowSteps: req.body?.excludeFlowSteps,
+          standaloneOnly: req.body?.standaloneOnly,
+          scenarioIds: req.body?.scenarioIds,
+          tags: req.body?.tags,
+          includeDependencies: req.body?.includeDependencies,
+          skipUnresolvedState: req.body?.skipUnresolvedState,
+        }
+      );
 
       if (scenarios.length === 0) {
         return reply.status(400).send({
@@ -108,6 +239,8 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
           },
           initialVariables,
           sloConfig: effectiveCtx.sloConfig,
+          skipUnresolvedState: req.body?.skipUnresolvedState ?? isFiltered,
+          missingDependenciesByScenarioId,
           ...execSettings,
           isCancelled: (rid) => isRunCancelled(rid),
         });
@@ -164,7 +297,17 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
   // GET /api/projects/:id/test/stream — Server-Sent Events (SSE) Live Execution Stream
   app.get<{
     Params: { id: string };
-    Querystring: { categories?: string; endpointFilter?: string; env?: string };
+    Querystring: {
+      categories?: string;
+      endpointFilter?: string;
+      excludeFlowSteps?: string;
+      standaloneOnly?: string;
+      scenarioIds?: string;
+      tags?: string;
+      includeDependencies?: string;
+      skipUnresolvedState?: string;
+      env?: string;
+    };
   }>('/api/projects/:id/test/stream', async (req, reply) => {
     const { id } = req.params;
     const project = await db.query.projects.findFirst({
@@ -175,30 +318,33 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(404).send({ success: false, error: 'Project not found' });
     }
 
-    let scenarios = await db.query.testScenarios.findMany({
+    const allScenarios = await db.query.testScenarios.findMany({
       where: and(eq(testScenarios.projectId, id), eq(testScenarios.enabled, true)),
     });
 
-    if (req.query.categories && req.query.categories.trim()) {
-      const allowedCats = new Set(
-        req.query.categories
-          .split(',')
-          .map((c) => c.trim().toLowerCase())
-          .filter(Boolean)
-      );
-      if (allowedCats.size > 0) {
-        scenarios = scenarios.filter((s) => allowedCats.has((s.category || '').toLowerCase()));
-      }
-    }
+    const parseCsv = (raw?: string) =>
+      raw
+        ? raw
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean)
+        : undefined;
+    const parseBool = (raw?: string) =>
+      raw === 'true' || raw === '1' ? true : raw === 'false' || raw === '0' ? false : undefined;
 
-    if (req.query.endpointFilter && req.query.endpointFilter.trim()) {
-      const needle = req.query.endpointFilter.trim().toLowerCase();
-      scenarios = scenarios.filter((s) => {
-        const reqPath = ((s.request as any)?.path || '').toLowerCase();
-        const scName = (s.name || '').toLowerCase();
-        return reqPath.includes(needle) || scName.includes(needle);
-      });
-    }
+    const { scenarios, missingDependenciesByScenarioId, isFiltered } = selectScenariosForRun(
+      allScenarios,
+      {
+        categories: parseCsv(req.query.categories),
+        endpointFilter: req.query.endpointFilter,
+        excludeFlowSteps: parseBool(req.query.excludeFlowSteps),
+        standaloneOnly: parseBool(req.query.standaloneOnly),
+        scenarioIds: parseCsv(req.query.scenarioIds),
+        tags: parseCsv(req.query.tags),
+        includeDependencies: parseBool(req.query.includeDependencies),
+        skipUnresolvedState: parseBool(req.query.skipUnresolvedState),
+      }
+    );
 
     if (scenarios.length === 0) {
       return reply.status(400).send({
@@ -265,6 +411,8 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
             : undefined,
         initialVariables,
         sloConfig: effectiveCtx.sloConfig,
+        skipUnresolvedState: parseBool(req.query.skipUnresolvedState) ?? isFiltered,
+        missingDependenciesByScenarioId,
         ...execSettings,
         isCancelled: (rid) => isAborted || isRunCancelled(rid),
         onEvent: (event) => {

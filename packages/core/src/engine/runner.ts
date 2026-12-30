@@ -56,6 +56,9 @@ export interface ExecutionOptions {
   cleanupAfterRun?: boolean;
   checkDataExposure?: boolean;
   sloConfig?: ExecutionSloConfig;
+  skipUnresolvedState?: boolean;
+  skipMissingDependencies?: boolean;
+  missingDependenciesByScenarioId?: Record<string, string[]>;
   isCancelled?: (runId: string) => boolean | Promise<boolean>;
   onEvent?: (event: {
     type: 'run_started' | 'scenario_started' | 'scenario_completed' | 'run_completed';
@@ -107,6 +110,9 @@ export class ExecutionEngine {
     }
 
     const sortedScenarios = this.dagBuilder.sortScenarios(options.scenarios);
+    const dagMissingDeps = options.skipMissingDependencies
+      ? this.dagBuilder.findMissingDependencies(options.scenarios)
+      : new Map<string, string[]>();
     const normalizedBaseUrl = options.baseUrl.replace(/\/+$/, '');
 
     // Smart multi-tenant auto-seeding when scenarios contain a tenant placeholder and no tenant var was provided
@@ -313,8 +319,75 @@ export class ExecutionEngine {
         break;
       }
 
+      const emitSkipped = (message: string, headers: Record<string, string> = {}) => {
+        skippedCount++;
+        const skippedResult: TestResult = {
+          id: resultId,
+          runId: options.runId,
+          scenarioId: scenario.id,
+          endpointId: scenario.endpointId,
+          status: 'skipped',
+          duration: 0,
+          request: {
+            method: scenario.request.method,
+            url: joinBaseUrlAndPath(normalizedBaseUrl, scenario.request.path),
+            headers,
+            body: scenario.request.body,
+            sentAt: new Date().toISOString(),
+          },
+          response: null,
+          assertions: [],
+          assertionsPassed: 0,
+          assertionsFailed: 0,
+          error: {
+            type: 'engine',
+            message,
+            stack: null,
+          },
+          retryCount: 0,
+          createdAt: new Date().toISOString(),
+        };
+        results.push(skippedResult);
+        options.onEvent?.({
+          type: 'scenario_completed',
+          data: {
+            runId: options.runId,
+            scenarioId: scenario.id,
+            status: 'skipped',
+            durationMs: 0,
+            statusCode: 0,
+            progress: `${i + 1}/${sortedScenarios.length}`,
+            result: skippedResult,
+          },
+        });
+      };
+
+      // Skip scenarios whose declared dependsOn prerequisites are absent from the execution slice
+      const missingDeps =
+        options.missingDependenciesByScenarioId?.[scenario.id] ??
+        (options.skipMissingDependencies ? dagMissingDeps.get(scenario.id) : undefined);
+      if (missingDeps && missingDeps.length > 0) {
+        emitSkipped(
+          `Skipped: missing prerequisite scenario(s) excluded from run: ${missingDeps.join(', ')}`
+        );
+        continue;
+      }
+
       // 1. Prepare dynamic URL, headers, query params, and body
-      const resolvedPath = stateMachine.interpolate(scenario.request.path);
+      const strictState = Boolean(options.skipUnresolvedState);
+      const unresolvedStateKeys = new Set<string>();
+      if (strictState) {
+        for (const reqKey of stateMachine.findMissingRequiredStateKeys(scenario.requiresState)) {
+          unresolvedStateKeys.add(reqKey);
+        }
+      }
+      const pathInterp = stateMachine.interpolateWithReport(scenario.request.path, {
+        allowFakeUuidFallback: !strictState,
+      });
+      if (strictState) {
+        for (const u of pathInterp.unresolved) unresolvedStateKeys.add(u);
+      }
+      const resolvedPath = pathInterp.value;
       let targetUrl = joinBaseUrlAndPath(normalizedBaseUrl, resolvedPath);
 
       const scenarioHeaders = scenario.request.headers || {};
@@ -499,7 +572,13 @@ export class ExecutionEngine {
           const parsed = new URL(targetUrl);
           for (const [qk, qv] of Object.entries(scenario.request.query)) {
             if (qv !== undefined && qv !== null && !parsed.searchParams.has(qk)) {
-              parsed.searchParams.set(qk, stateMachine.interpolate(String(qv)));
+              const qInterp = stateMachine.interpolateWithReport(String(qv), {
+                allowFakeUuidFallback: !strictState,
+              });
+              if (strictState) {
+                for (const u of qInterp.unresolved) unresolvedStateKeys.add(u);
+              }
+              parsed.searchParams.set(qk, qInterp.value);
             }
           }
           targetUrl = parsed.toString();
@@ -508,8 +587,27 @@ export class ExecutionEngine {
         }
       }
 
-      const resolvedHeaders = stateMachine.interpolateObject(rawHeaders, { preserveTypes: false });
-      let resolvedBody = stateMachine.interpolateObject(scenario.request.body);
+      const headersInterp = stateMachine.interpolateObjectWithReport(rawHeaders, {
+        preserveTypes: false,
+        allowFakeUuidFallback: !strictState,
+      });
+      const bodyInterp = stateMachine.interpolateObjectWithReport(scenario.request.body, {
+        allowFakeUuidFallback: !strictState,
+      });
+      if (strictState) {
+        for (const u of headersInterp.unresolved) unresolvedStateKeys.add(u);
+        for (const u of bodyInterp.unresolved) unresolvedStateKeys.add(u);
+        if (unresolvedStateKeys.size > 0) {
+          emitSkipped(
+            `Skipped: unresolved state variable(s): ${Array.from(unresolvedStateKeys).join(', ')}`,
+            headersInterp.value
+          );
+          continue;
+        }
+      }
+
+      const resolvedHeaders = headersInterp.value;
+      let resolvedBody = bodyInterp.value;
 
       // Prevent 415 Unsupported Media Type on POST/PUT/PATCH/DELETE endpoints with no body parameters
       const methodUpper = scenario.request.method.toUpperCase();

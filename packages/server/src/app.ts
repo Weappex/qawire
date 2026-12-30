@@ -81,6 +81,19 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
   });
 
+  // Global error handler — MUST be registered before route plugins so Fastify encapsulation inherits it
+  app.setErrorHandler((error, _request, reply) => {
+    app.log.error(error);
+    const statusCode = error.statusCode || 500;
+    return reply.status(statusCode).send({
+      success: false,
+      error: {
+        code: error.code || 'INTERNAL_SERVER_ERROR',
+        message: error.message || 'An unexpected error occurred',
+      },
+    });
+  });
+
   // Register routes
   await app.register(healthRoutes, { prefix: '/api/health' });
   await app.register(projectRoutes, { prefix: '/api/projects' });
@@ -100,19 +113,6 @@ export async function buildApp(): Promise<FastifyInstance> {
     await app.register(sampleStoreRoutes, { prefix: '/api/store' });
   }
   await app.register(settingsRoutes);
-
-  // Global error handler
-  app.setErrorHandler((error, _request, reply) => {
-    app.log.error(error);
-    const statusCode = error.statusCode || 500;
-    return reply.status(statusCode).send({
-      success: false,
-      error: {
-        code: error.code || 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'An unexpected error occurred',
-      },
-    });
-  });
 
   return app;
 }

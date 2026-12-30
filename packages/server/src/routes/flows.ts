@@ -37,6 +37,73 @@ interface FlowStepInput {
   expected?: Record<string, any> | null;
 }
 
+function normalizeFlowPath(rawPath: string): string {
+  const withoutQuery = String(rawPath || '').split('?')[0].trim();
+  if (!withoutQuery) return '/';
+  const withLeading = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`;
+  return withLeading.length > 1 ? withLeading.replace(/\/+$/, '') : withLeading;
+}
+
+function isTemplateSegment(seg: string): boolean {
+  return (
+    /^\{[^}]+\}$/.test(seg) ||
+    /^\{\{[^}]+\}\}$/.test(seg) ||
+    (seg.startsWith(':') && seg.length > 1)
+  );
+}
+
+/**
+ * Match a flow step's (method, rawPath) against project endpoints using exact match first,
+ * then normalized OpenAPI template matching (`{param}`, `{{state:...}}`, `:param`).
+ * NEVER silently falls back to `projectEndpoints[0]`.
+ */
+export function matchEndpointByPathTemplate<
+  T extends { method: string; path: string },
+>(projectEndpoints: T[], method?: string | null, rawPath?: string | null): T | undefined {
+  if (!method || !rawPath) return undefined;
+  const upperMethod = method.toUpperCase();
+  const cleanStepPath = normalizeFlowPath(rawPath);
+  const candidates = projectEndpoints.filter((e) => e.method.toUpperCase() === upperMethod);
+
+  // Pass 1: exact normalized match
+  const exact = candidates.find((e) => normalizeFlowPath(e.path) === cleanStepPath);
+  if (exact) return exact;
+
+  // Pass 2: segment-by-segment template match (pick most specific static segment count)
+  const stepSegs = cleanStepPath.split('/').filter(Boolean);
+  let bestMatch: T | undefined;
+  let bestStaticScore = -1;
+
+  for (const ep of candidates) {
+    const epSegs = normalizeFlowPath(ep.path).split('/').filter(Boolean);
+    if (epSegs.length !== stepSegs.length) continue;
+
+    let allMatched = true;
+    let staticScore = 0;
+
+    for (let i = 0; i < epSegs.length; i++) {
+      const epSeg = epSegs[i];
+      const stSeg = stepSegs[i];
+      if (epSeg.toLowerCase() === stSeg.toLowerCase()) {
+        staticScore++;
+        continue;
+      }
+      if (isTemplateSegment(epSeg)) {
+        continue;
+      }
+      allMatched = false;
+      break;
+    }
+
+    if (allMatched && staticScore > bestStaticScore) {
+      bestStaticScore = staticScore;
+      bestMatch = ep;
+    }
+  }
+
+  return bestMatch;
+}
+
 async function persistFlowStepsAndScenarios(params: {
   projectId: string;
   flowId: string;
@@ -72,27 +139,21 @@ async function persistFlowStepsAndScenarios(params: {
     let matchedEp =
       (raw.endpointId ? epById.get(raw.endpointId) : undefined) ||
       (sourceSc ? epById.get(sourceSc.endpointId) : undefined) ||
-      (raw.method && raw.path
-        ? projectEndpoints.find(
-            (e) =>
-              e.method.toUpperCase() === raw.method!.toUpperCase() &&
-              e.path === raw.path!.split('?')[0]
-          )
-        : undefined) ||
-      projectEndpoints[0];
+      matchEndpointByPathTemplate(projectEndpoints, raw.method, raw.path);
 
     if (!matchedEp) {
-      // Auto-register endpoint if project currently has none
+      // Auto-register dedicated endpoint instead of silently attaching to projectEndpoints[0]
       const createdEpId = createId('ep');
+      const cleanPath = raw.path ? normalizeFlowPath(raw.path) : '/';
       const newEp = {
         id: createdEpId,
         projectId,
-        path: raw.path || '/',
+        path: cleanPath,
         method: (raw.method || 'GET').toUpperCase(),
-        summary: raw.action || `${raw.method || 'GET'} ${raw.path || '/'}`,
+        summary: raw.action || `${raw.method || 'GET'} ${cleanPath}`,
         tags: ['custom'],
         authRequired: false,
-        discoveredBy: 'manual',
+        discoveredBy: 'flow_step',
         fieldCount: 0,
       };
       await db.insert(endpoints).values(newEp as any);

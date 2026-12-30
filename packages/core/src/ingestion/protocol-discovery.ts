@@ -141,59 +141,163 @@ function collectMapHubRoutes(sourceCode: string, routeMap: Map<string, string>):
   }
 }
 
+interface ParsedCSharpClass {
+  name: string;
+  isAbstract: boolean;
+  baseTypes: string[];
+  body: string;
+  sourceFile?: string;
+}
+
+function normalizeBaseTypeName(raw: string): string {
+  const withoutGenerics = raw.replace(/<[^>]*>/g, '').trim();
+  const withoutConstraints = withoutGenerics.split(/\s+/)[0] || '';
+  return withoutConstraints.includes('.')
+    ? withoutConstraints.split('.').pop()!.trim()
+    : withoutConstraints.trim();
+}
+
+function extractCSharpClasses(sourceCode: string, sourceFile?: string): ParsedCSharpClass[] {
+  const results: ParsedCSharpClass[] = [];
+  const classRegex =
+    /((?:(?:public|internal|sealed|partial|abstract|static)\s+)*)class\s+([A-Za-z0-9_]+)(?:\s*<[^>]*>)?\s*:\s*([^{;]+)\{/g;
+
+  let m: RegExpExecArray | null;
+  while ((m = classRegex.exec(sourceCode)) !== null) {
+    const modifiers = m[1] || '';
+    const name = m[2];
+    const baseListRaw = m[3].replace(/\bwhere\b[\s\S]*$/i, '').trim();
+    const openIdx = m.index + m[0].length - 1;
+    const body = extractBalancedBlock(sourceCode, openIdx);
+    const baseTypes = splitTopLevelParams(baseListRaw)
+      .map(normalizeBaseTypeName)
+      .filter(Boolean);
+
+    results.push({
+      name,
+      isAbstract: /\babstract\b/.test(modifiers),
+      baseTypes,
+      body,
+      sourceFile,
+    });
+  }
+  return results;
+}
+
+function extractHubMethodsFromBody(
+  body: string,
+  className: string,
+  seenMethods: Set<string>
+): WsHubMethodDescriptor[] {
+  const methods: WsHubMethodDescriptor[] = [];
+  const methodRegex =
+    /public\s+(?:override\s+|virtual\s+|new\s+)?(?:async\s+)?([A-Za-z0-9_.<>[\]?]+)\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)/g;
+
+  let mm: RegExpExecArray | null;
+  while ((mm = methodRegex.exec(body)) !== null) {
+    const returnType = mm[1];
+    const methodName = mm[2];
+    const paramsRaw = mm[3];
+    if (SIGNALR_LIFECYCLE_METHODS.has(methodName) || methodName === className) continue;
+    if (seenMethods.has(methodName)) continue;
+    seenMethods.add(methodName);
+
+    const parameters = parseCSharpParameters(paramsRaw);
+    const sampleArguments = parameters.map((p) => sampleValueForParamType(p.name, p.type));
+    methods.push({
+      name: methodName,
+      parameters,
+      sampleArguments,
+      returnType,
+    });
+  }
+  return methods;
+}
+
+function resolveSignalRHubsFromClasses(
+  classes: ParsedCSharpClass[],
+  routeMap: Map<string, string>
+): WsHubDescriptor[] {
+  const merged = new Map<string, ParsedCSharpClass>();
+  for (const cls of classes) {
+    const prev = merged.get(cls.name);
+    if (!prev) {
+      merged.set(cls.name, { ...cls, baseTypes: [...cls.baseTypes] });
+    } else {
+      merged.set(cls.name, {
+        name: cls.name,
+        isAbstract: prev.isAbstract || cls.isAbstract,
+        baseTypes: Array.from(new Set([...prev.baseTypes, ...cls.baseTypes])),
+        body: `${prev.body}\n${cls.body}`,
+        sourceFile: prev.sourceFile || cls.sourceFile,
+      });
+    }
+  }
+
+  const mappedShortNames = new Set<string>();
+  for (const key of routeMap.keys()) {
+    mappedShortNames.add(key.includes('.') ? key.split('.').pop()! : key);
+  }
+
+  const isSignalRHub = (className: string, visited = new Set<string>()): boolean => {
+    if (className === 'Hub' || className === 'DynamicHub') return true;
+    if (visited.has(className)) return false;
+    visited.add(className);
+    if (mappedShortNames.has(className)) return true;
+    const cls = merged.get(className);
+    if (!cls) return false;
+    return cls.baseTypes.some((b) => isSignalRHub(b, visited));
+  };
+
+  const collectInheritedMethods = (
+    className: string,
+    seenMethods: Set<string>,
+    visitedClasses = new Set<string>()
+  ): WsHubMethodDescriptor[] => {
+    if (visitedClasses.has(className)) return [];
+    visitedClasses.add(className);
+    const cls = merged.get(className);
+    if (!cls) return [];
+
+    const methods = extractHubMethodsFromBody(cls.body, cls.name, seenMethods);
+    for (const base of cls.baseTypes) {
+      if (base === 'Hub' || base === 'DynamicHub') continue;
+      if (merged.has(base)) {
+        methods.push(...collectInheritedMethods(base, seenMethods, visitedClasses));
+      }
+    }
+    return methods;
+  };
+
+  const hubs: WsHubDescriptor[] = [];
+  for (const cls of merged.values()) {
+    if (cls.isAbstract) continue;
+    if (!isSignalRHub(cls.name)) continue;
+
+    const seenMethods = new Set<string>();
+    const methods = collectInheritedMethods(cls.name, seenMethods);
+    const defaultRoute = `/hubs/${cls.name.replace(/Hub$/i, '').toLowerCase()}`;
+    const route = routeMap.get(cls.name) || defaultRoute;
+
+    hubs.push({
+      name: cls.name,
+      route,
+      kind: 'signalr',
+      framing: 'signalr',
+      methods,
+      ...(cls.sourceFile ? { sourceFile: cls.sourceFile } : {}),
+    });
+  }
+  return hubs;
+}
+
 function parseCSharpHubClasses(
   sourceCode: string,
   routeMap: Map<string, string>,
   sourceFile?: string
 ): WsHubDescriptor[] {
-  const hubs: WsHubDescriptor[] = [];
-  const hubClassRegex =
-    /(?:public|internal|sealed|partial|\s)*class\s+([A-Za-z0-9_]+)\s*:\s*(?:Microsoft\.AspNetCore\.SignalR\.)?Hub(?:\s*<[^>]+>)?[^{]*\{/g;
-
-  let m: RegExpExecArray | null;
-  while ((m = hubClassRegex.exec(sourceCode)) !== null) {
-    const hubName = m[1];
-    const openIdx = m.index + m[0].length - 1;
-    const body = extractBalancedBlock(sourceCode, openIdx);
-
-    const methods: WsHubMethodDescriptor[] = [];
-    const seenMethods = new Set<string>();
-    const methodRegex =
-      /public\s+(?:override\s+|virtual\s+)?(?:async\s+)?([A-Za-z0-9_.<>[\]?]+)\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)/g;
-
-    let mm: RegExpExecArray | null;
-    while ((mm = methodRegex.exec(body)) !== null) {
-      const returnType = mm[1];
-      const methodName = mm[2];
-      const paramsRaw = mm[3];
-      if (SIGNALR_LIFECYCLE_METHODS.has(methodName) || methodName === hubName) continue;
-      if (seenMethods.has(methodName)) continue;
-      seenMethods.add(methodName);
-
-      const parameters = parseCSharpParameters(paramsRaw);
-      const sampleArguments = parameters.map((p) => sampleValueForParamType(p.name, p.type));
-      methods.push({
-        name: methodName,
-        parameters,
-        sampleArguments,
-        returnType,
-      });
-    }
-
-    const defaultRoute = `/hubs/${hubName.replace(/Hub$/i, '').toLowerCase()}`;
-    const route = routeMap.get(hubName) || defaultRoute;
-
-    hubs.push({
-      name: hubName,
-      route,
-      kind: 'signalr',
-      framing: 'signalr',
-      methods,
-      ...(sourceFile ? { sourceFile } : {}),
-    });
-  }
-
-  return hubs;
+  const classes = extractCSharpClasses(sourceCode, sourceFile);
+  return resolveSignalRHubsFromClasses(classes, routeMap);
 }
 
 function parseNestAndFastApiHubs(sourceCode: string, sourceFile?: string): WsHubDescriptor[] {
@@ -290,7 +394,7 @@ export function discoverWebSocketHubsFromSource(
   return hubs;
 }
 
-function collectSourceFiles(dirPath: string, maxFiles = 600): {
+function collectSourceFiles(dirPath: string, maxFiles = 2500): {
   csFiles: string[];
   protoFiles: string[];
   wsCodeFiles: string[];
@@ -345,15 +449,18 @@ export async function discoverProtocolsFromDirectory(dirPath: string): Promise<{
 
   const { csFiles, protoFiles, wsCodeFiles } = collectSourceFiles(resolved);
   const routeMap = new Map<string, string>();
-  const csContents: Array<{ file: string; content: string }> = [];
+  const allParsedClasses: ParsedCSharpClass[] = [];
 
-  // Pass 1: Collect MapHub routes across all C# files
+  // Pass 1: Collect MapHub routes and ALL C# classes with inheritance (enables multi-file SignalR base hubs)
   for (const file of csFiles) {
     try {
       const content = fs.readFileSync(file, 'utf8');
-      if (content.includes('MapHub') || content.includes(': Hub') || content.includes(': Microsoft.AspNetCore.SignalR.Hub')) {
+      if (content.includes('MapHub')) {
         collectMapHubRoutes(content, routeMap);
-        csContents.push({ file: path.relative(resolved, file), content });
+      }
+      if (content.includes('class ') && content.includes(':')) {
+        const rel = path.relative(resolved, file);
+        allParsedClasses.push(...extractCSharpClasses(content, rel));
       }
     } catch {
       // Ignore unreadable file
@@ -362,11 +469,9 @@ export async function discoverProtocolsFromDirectory(dirPath: string): Promise<{
 
   const hubsByKey = new Map<string, WsHubDescriptor>();
 
-  // Pass 2: Parse all C# Hub classes with cross-file route resolution
-  for (const item of csContents) {
-    for (const hub of parseCSharpHubClasses(item.content, routeMap, item.file)) {
-      hubsByKey.set(hub.name, hub);
-    }
+  // Pass 2: Resolve all concrete SignalR Hub classes across inheritance chains + cross-file routes
+  for (const hub of resolveSignalRHubsFromClasses(allParsedClasses, routeMap)) {
+    hubsByKey.set(hub.name, hub);
   }
 
   // Merge route-only MapHub declarations not matched to a parsed Hub class

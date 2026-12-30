@@ -16,6 +16,7 @@ import {
 import {
   SpecDriftAnalyzer,
   type SpecDriftReport,
+  type PayloadDriftWarning,
   type LLMConfig,
   type OrchestrationResult,
   type ExecutionSummary,
@@ -392,21 +393,71 @@ export async function replaceProjectAnalysisSafely(
   };
 }
 
+export function isEphemeralEntityVariable(key: string): boolean {
+  const k = key.trim();
+  const upper = k.toUpperCase();
+  if (upper === 'AUTH_TOKEN' || upper === 'ACCESS_TOKEN' || upper === 'REFRESH_TOKEN' || upper.endsWith('_TOKEN')) {
+    return false;
+  }
+  if (k === '__tenant__' || upper === 'TENANT' || upper === 'TENANT_ID' || upper === 'TENANTID') {
+    return false;
+  }
+  if (upper.startsWith('ENTITY_') && upper.endsWith('_ID')) return true;
+  if (upper === 'LAST_ID' || (upper.startsWith('LAST_') && upper.endsWith('_ID'))) return true;
+  if (upper.endsWith('_ID') || upper.endsWith('ID')) return true;
+  return false;
+}
+
+/**
+ * Filter runtime variables so only persistent auth/tenant/explicit config keys are written back
+ * to `project.config.variables` — prevents ephemeral entity UUIDs from polluting future runs.
+ */
+export function filterPersistentVariables(
+  runtimeVars?: Record<string, any> | null,
+  existingVars?: Record<string, any> | null
+): Record<string, any> {
+  const result: Record<string, any> = {};
+  const existing = existingVars || {};
+  if (!runtimeVars || typeof runtimeVars !== 'object') return result;
+
+  for (const [k, v] of Object.entries(runtimeVars)) {
+    if (v === undefined || v === null) continue;
+    const upper = k.toUpperCase();
+    const isAuthOrToken =
+      upper === 'AUTH_TOKEN' ||
+      upper === 'ACCESS_TOKEN' ||
+      upper === 'REFRESH_TOKEN' ||
+      upper.endsWith('_TOKEN');
+    const isTenant =
+      k === '__tenant__' || upper === 'TENANT' || upper === 'TENANT_ID' || upper === 'TENANTID';
+    const isExplicitExistingConfig =
+      Object.prototype.hasOwnProperty.call(existing, k) && !isEphemeralEntityVariable(k);
+
+    if (isAuthOrToken || isTenant || isExplicitExistingConfig) {
+      result[k] = v;
+    }
+  }
+  return result;
+}
+
 /**
  * Shared blueprint scan upserter used by both POST /scan and POST /full-pipeline.
  * Replaces existing endpoint fields & validations atomically so repeated scans never duplicate rows.
  */
 export async function upsertScannedBlueprint(
   projectId: string,
-  blueprint: ApiBlueprint
+  blueprint: ApiBlueprint,
+  options?: { pruneStale?: boolean }
 ): Promise<{
   totalEndpoints: number;
   endpointsSaved: number;
   newEndpoints: number;
   updatedEndpoints: number;
+  prunedEndpoints: number;
   fieldsDiscovered: number;
   snapshotId: string;
   drift: SpecDriftReport | null;
+  payloadDrift: PayloadDriftWarning[];
 }> {
   const asNullableString = (v: unknown): string | null => {
     if (v === undefined || v === null) return null;
@@ -465,12 +516,14 @@ export async function upsertScannedBlueprint(
     }
   }
   const dedupedEndpoints = Array.from(dedupedMap.values());
+  const dedupedWithIds: Array<BlueprintEndpoint & { id?: string }> = [];
 
   for (const bpEp of dedupedEndpoints) {
     const methodUpper = String(bpEp.method).toUpperCase();
     const methodKey = `${methodUpper}:${bpEp.path}`;
     const existing = existingMap.get(methodKey);
     const epId = existing ? existing.id : bpEp.id || createId('ep');
+    dedupedWithIds.push({ ...bpEp, id: epId });
 
     if (existing) {
       updatedEndpointIdSet.add(epId);
@@ -558,7 +611,26 @@ export async function upsertScannedBlueprint(
     await db.insert(validationRules).values(rulesToInsert.slice(i, i + 50));
   }
 
-  const totalEndpoints = existingEndpoints.length + endpointsToInsert.length;
+  let prunedEndpoints = 0;
+  if (options?.pruneStale) {
+    const staleIds: string[] = [];
+    for (const ex of existingEndpoints) {
+      if (ex.discoveredBy === 'manual' || ex.discoveredBy === 'flow_step') continue;
+      const key = `${ex.method.toUpperCase()}:${ex.path}`;
+      if (!dedupedMap.has(key)) {
+        staleIds.push(ex.id);
+      }
+    }
+    for (let i = 0; i < staleIds.length; i += 100) {
+      const batch = staleIds.slice(i, i + 100);
+      await db.delete(validationRules).where(inArray(validationRules.endpointId, batch));
+      await db.delete(fields).where(inArray(fields.endpointId, batch));
+      await db.delete(endpoints).where(inArray(endpoints.id, batch));
+    }
+    prunedEndpoints = staleIds.length;
+  }
+
+  const totalEndpoints = Math.max(0, existingEndpoints.length - prunedEndpoints + endpointsToInsert.length);
   const now = new Date().toISOString();
 
   await db
@@ -615,14 +687,34 @@ export async function upsertScannedBlueprint(
     }
   }
 
+  // Detect payload drift against existing enabled scenarios & flow steps
+  const [projectScenarios, projectFlows] = await Promise.all([
+    db.query.testScenarios.findMany({
+      where: and(eq(testScenarios.projectId, projectId), eq(testScenarios.enabled, true)),
+    }),
+    db.query.businessFlows.findMany({ where: eq(businessFlows.projectId, projectId) }),
+  ]);
+  const projectFlowIds = projectFlows.map((f) => f.id);
+  const projectFlowSteps =
+    projectFlowIds.length > 0
+      ? await db.query.flowSteps.findMany({ where: inArray(flowSteps.flowId, projectFlowIds) })
+      : [];
+  const payloadDrift = SpecDriftAnalyzer.detectPayloadDrift(
+    dedupedWithIds,
+    projectScenarios as any[],
+    projectFlowSteps as any[]
+  );
+
   return {
     totalEndpoints,
     endpointsSaved: endpointsToInsert.length + updatedEndpointIds.length,
     newEndpoints: endpointsToInsert.length,
     updatedEndpoints: updatedEndpointIds.length,
+    prunedEndpoints,
     fieldsDiscovered: fieldsToInsert.length,
     snapshotId,
     drift,
+    payloadDrift,
   };
 }
 
@@ -638,6 +730,8 @@ export async function persistRunExecutionResults(opts: {
   finalStatus: 'completed' | 'cancelled' | 'failed';
   environmentName?: string | null;
   updateProjectScore?: boolean;
+  isolatedState?: boolean;
+  persistRuntimeVariables?: boolean;
   extraProjectSets?: Record<string, any>;
 }): Promise<{ reportId: string | null; executedCount: number; passRate: number }> {
   const { project, runId, summary, healthBreakdown, finalStatus, environmentName } = opts;
@@ -748,25 +842,39 @@ export async function persistRunExecutionResults(opts: {
   let nextConfig = { ...existingConfig };
   let nextAuthConfig = (project.authConfig as any) ? { ...(project.authConfig as any) } : {};
 
-  if (environmentName && nextEnvs) {
-    const matchedIdx = nextEnvs.findIndex(
-      (e: any) => e.name?.toLowerCase() === environmentName.toLowerCase() || e.id === environmentName
-    );
-    if (matchedIdx >= 0) {
-      nextEnvs[matchedIdx].variables = {
-        ...(nextEnvs[matchedIdx].variables || {}),
-        ...(summary.variables || {}),
+  if (!opts.isolatedState) {
+    const varsToPersist = opts.persistRuntimeVariables
+      ? summary.variables || {}
+      : filterPersistentVariables(
+          summary.variables,
+          environmentName && nextEnvs
+            ? nextEnvs.find(
+                (e: any) =>
+                  e.name?.toLowerCase() === environmentName.toLowerCase() || e.id === environmentName
+              )?.variables
+            : existingConfig.variables
+        );
+
+    if (environmentName && nextEnvs) {
+      const matchedIdx = nextEnvs.findIndex(
+        (e: any) => e.name?.toLowerCase() === environmentName.toLowerCase() || e.id === environmentName
+      );
+      if (matchedIdx >= 0) {
+        nextEnvs[matchedIdx].variables = {
+          ...(nextEnvs[matchedIdx].variables || {}),
+          ...varsToPersist,
+        };
+        nextConfig.environments = nextEnvs;
+      }
+    } else {
+      const initialVariables = existingConfig.variables || {};
+      nextConfig.variables = {
+        ...initialVariables,
+        ...varsToPersist,
       };
-      nextConfig.environments = nextEnvs;
-    }
-  } else {
-    const initialVariables = existingConfig.variables || {};
-    nextConfig.variables = {
-      ...initialVariables,
-      ...(summary.variables || {}),
-    };
-    if (summary.variables?.['AUTH_TOKEN']) {
-      nextAuthConfig.token = summary.variables['AUTH_TOKEN'];
+      if (summary.variables?.['AUTH_TOKEN']) {
+        nextAuthConfig.token = summary.variables['AUTH_TOKEN'];
+      }
     }
   }
 

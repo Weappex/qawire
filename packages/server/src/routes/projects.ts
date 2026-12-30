@@ -38,11 +38,26 @@ import {
 } from '../services/analysis.service.js';
 import { maskProjectSecrets } from '../services/secrets.js';
 import { assertSafeTargetUrl, assertSafeWorkspacePath, SecurityGuardError } from '../services/security-guards.js';
+import { protocolService } from '../services/protocol.service.js';
+import { matchEndpointByPathTemplate } from './flows.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { dispatchProjectWebhooks } from '../services/webhook.service.js';
 import { isRunCancelled, clearRunCancellation } from '../services/run-registry.js';
 
 export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
+  app.addHook('preHandler', async (request, reply) => {
+    const params = request.params as { id?: string } | undefined;
+    if (
+      params?.id !== undefined &&
+      (!params.id.trim() || params.id === 'undefined' || params.id === 'null')
+    ) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'A valid projectId is required' },
+      });
+    }
+  });
+
   // List projects
   app.get('/', async (request, reply) => {
     const query = request.query as any;
@@ -324,18 +339,24 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
       }
     }
 
-    // Insert Scenarios if provided
+    // Insert Scenarios if provided (match by endpointId or normalized template path fallback to request.path/method)
+    const projectEndpointsForMatch = await db.query.endpoints.findMany({
+      where: eq(endpoints.projectId, id),
+    });
+    const projectEpIds = new Set(projectEndpointsForMatch.map((e) => e.id));
+    const skippedScenarios: Array<{
+      name: string;
+      method: string | null;
+      path: string | null;
+      reason: string;
+    }> = [];
+
     for (const sc of scenariosList) {
-      let targetEpId = sc.endpointId;
-      if (!targetEpId && sc.endpointPath && sc.method) {
-        const found = await db.query.endpoints.findFirst({
-          where: and(
-            eq(endpoints.projectId, id),
-            eq(endpoints.path, sc.endpointPath),
-            eq(endpoints.method, sc.method)
-          ),
-        });
-        targetEpId = found?.id;
+      const scMethod = sc.method || sc.request?.method || null;
+      const scPath = sc.endpointPath || sc.request?.path || null;
+      let targetEpId = sc.endpointId && projectEpIds.has(sc.endpointId) ? sc.endpointId : undefined;
+      if (!targetEpId && scPath && scMethod) {
+        targetEpId = matchEndpointByPathTemplate(projectEndpointsForMatch, scMethod, scPath)?.id;
       }
 
       if (targetEpId) {
@@ -347,9 +368,9 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
           subcategory: sc.subcategory || null,
           priority: sc.priority || 'medium',
           tags: sc.tags || [],
-          name: sc.name,
-          description: sc.description || sc.name,
-          request: sc.request || { method: 'GET', path: '/' },
+          name: sc.name || `${scMethod || 'GET'} ${scPath || '/'}`,
+          description: sc.description || sc.name || `${scMethod || 'GET'} ${scPath || '/'}`,
+          request: sc.request || { method: scMethod || 'GET', path: scPath || '/' },
           expected: sc.expected || { statusCode: 200 },
           dependsOn: sc.dependsOn || [],
           requiresState: sc.requiresState || {},
@@ -358,6 +379,13 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
           enabled: sc.enabled !== undefined ? sc.enabled : true,
         });
         insertedScenarios++;
+      } else {
+        skippedScenarios.push({
+          name: sc.name || sc.id || 'unnamed',
+          method: scMethod,
+          path: scPath,
+          reason: 'No matching endpoint found in project blueprint',
+        });
       }
     }
 
@@ -368,6 +396,8 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
         insertedEndpoints,
         insertedFields,
         insertedScenarios,
+        skippedCount: skippedScenarios.length,
+        ...(skippedScenarios.length > 0 ? { skippedScenarios } : {}),
       },
     });
   });
@@ -848,10 +878,18 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
       return reply.status(404).send({ success: false, error: 'Project not found' });
     }
 
+    const existingProjectConfig = (project.config as Record<string, any>) || {};
+    const hybridCodebasePath =
+      typeof existingProjectConfig.codebasePath === 'string' && existingProjectConfig.codebasePath.trim()
+        ? existingProjectConfig.codebasePath.trim()
+        : undefined;
     if (project.sourceType === 'code' && project.sourceValue) {
       assertSafeWorkspacePath(project.sourceValue);
     } else if (project.sourceValue && /^https?:/i.test(project.sourceValue)) {
       assertSafeTargetUrl(project.sourceValue);
+    }
+    if (hybridCodebasePath) {
+      assertSafeWorkspacePath(hybridCodebasePath);
     }
     assertSafeTargetUrl(project.baseUrl);
 
@@ -906,6 +944,21 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
         probeLive: !!probeLive,
         useAi,
       });
+
+      if (hybridCodebasePath) {
+        try {
+          await Promise.race([
+            protocolService.discoverProtocols(id, {
+              codebasePath: hybridCodebasePath,
+              probeGrpcReflection: true,
+              insecureSkipVerify: true,
+            }),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
+          ]);
+        } catch {
+          // Non-blocking best-effort hybrid protocol discovery
+        }
+      }
 
       const { savedFlows, activeScenarioCount } = await replaceProjectAnalysisSafely(
         id,
@@ -1031,7 +1084,7 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
   // POST /api/projects/:id/auto-refine — Adaptive learning and self-healing from previous run
   app.post('/:id/auto-refine', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { runId: requestedRunId, useAi = true } = (request.body as any) || {};
+    const { runId: requestedRunId, useAi = true, includeBusinessFlows = true } = (request.body as any) || {};
 
     let targetRunId = requestedRunId;
     if (!targetRunId) {
@@ -1083,7 +1136,8 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
       failedResults as any,
       allScenarios as any,
       projectEndpoints as any,
-      passedResults as any
+      passedResults as any,
+      { includeBusinessFlows: includeBusinessFlows !== false }
     );
 
     // Apply scenario updates to database

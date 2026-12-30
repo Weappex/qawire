@@ -13,9 +13,14 @@ import { eq, desc, and } from 'drizzle-orm';
 import { ExecutionEngine, HealthScoreCalculator, RegressionAnalyzer } from '@qawire/core';
 import { createId, TestScenario } from '@qawire/shared';
 import { markRunCancelled, isRunCancelled, clearRunCancellation } from '../services/run-registry.js';
-import { getActiveExecutionSettings, persistRunExecutionResults } from '../services/analysis.service.js';
+import {
+  getActiveExecutionSettings,
+  persistRunExecutionResults,
+  isEphemeralEntityVariable,
+} from '../services/analysis.service.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { reportService } from '../services/report.service.js';
+import { resolveControllerName } from '@qawire/shared';
 
 export interface ScenarioRunFilterOptions {
   categories?: string[];
@@ -160,6 +165,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       tags?: string[];
       includeDependencies?: boolean;
       skipUnresolvedState?: boolean;
+      isolatedState?: boolean;
       env?: string;
     };
   }>(
@@ -218,8 +224,16 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
           project,
           req.body?.env !== undefined ? req.body.env : req.query?.env
         );
+        const isolatedState = Boolean(req.body?.isolatedState);
+        const seedBase = isolatedState
+          ? Object.fromEntries(
+              Object.entries(effectiveCtx.initialVariables || {}).filter(
+                ([k]) => !isEphemeralEntityVariable(k)
+              )
+            )
+          : effectiveCtx.initialVariables;
         const initialVariables = {
-          ...effectiveCtx.initialVariables,
+          ...seedBase,
           ...(req.body?.variables || {}),
         };
         const execSettings = await getActiveExecutionSettings(existingConfig);
@@ -256,6 +270,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
           healthBreakdown,
           finalStatus,
           environmentName: effectiveCtx.environmentName,
+          isolatedState,
         });
 
         return reply.send({
@@ -306,6 +321,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       tags?: string;
       includeDependencies?: string;
       skipUnresolvedState?: string;
+      isolatedState?: string;
       env?: string;
     };
   }>('/api/projects/:id/test/stream', async (req, reply) => {
@@ -393,7 +409,14 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       let scenarioCounter = 0;
       const existingConfig = (project.config as any) || {};
       const effectiveCtx = resolveEffectiveExecutionContext(project, req.query.env);
-      const initialVariables = effectiveCtx.initialVariables;
+      const isolatedState = Boolean(parseBool(req.query.isolatedState));
+      const initialVariables = isolatedState
+        ? Object.fromEntries(
+            Object.entries(effectiveCtx.initialVariables || {}).filter(
+              ([k]) => !isEphemeralEntityVariable(k)
+            )
+          )
+        : effectiveCtx.initialVariables;
       const execSettings = await getActiveExecutionSettings(existingConfig);
       const executionEngine = new ExecutionEngine();
 
@@ -439,6 +462,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
         healthBreakdown,
         finalStatus,
         environmentName: effectiveCtx.environmentName,
+        isolatedState,
       });
 
       if (!isAborted) {
@@ -502,7 +526,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
     return reply.send(exported.body);
   });
 
-  // GET /api/projects/:id/scenarios — List scenarios for a project (with query filters)
+  // GET /api/projects/:id/scenarios — List scenarios for a project (with query filters, pagination, and summaryOnly)
   app.get<{
     Params: { id: string };
     Querystring: {
@@ -512,12 +536,33 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       priority?: string;
       status?: string;
       search?: string;
+      controllerFilter?: string;
+      tag?: string;
+      method?: string;
+      excludeFlowSteps?: string;
+      page?: string;
+      pageSize?: string;
+      summaryOnly?: string;
     };
   }>(
     '/api/projects/:id/scenarios',
     async (req, reply) => {
       const { id } = req.params;
-      const { includeArchived, endpointId, category, priority, status, search } = req.query;
+      const {
+        includeArchived,
+        endpointId,
+        category,
+        priority,
+        status,
+        search,
+        controllerFilter,
+        tag,
+        method,
+        excludeFlowSteps,
+        page,
+        pageSize,
+        summaryOnly,
+      } = req.query;
       let scenarios = await db.query.testScenarios.findMany({
         where:
           includeArchived === 'true'
@@ -525,10 +570,40 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
             : and(eq(testScenarios.projectId, id), eq(testScenarios.enabled, true)),
       });
 
+      if (excludeFlowSteps === 'true') {
+        scenarios = scenarios.filter((s) => !s.flowId && !s.flowStepId);
+      }
       if (endpointId) scenarios = scenarios.filter((s) => s.endpointId === endpointId);
       if (category) scenarios = scenarios.filter((s) => s.category === category);
       if (priority) scenarios = scenarios.filter((s) => s.priority === priority);
       if (status) scenarios = scenarios.filter((s) => s.lastStatus === status);
+      if (method) {
+        const mUpper = method.toUpperCase();
+        scenarios = scenarios.filter(
+          (s) => String((s.request as any)?.method || '').toUpperCase() === mUpper
+        );
+      }
+      if (tag) {
+        const tLower = tag.toLowerCase();
+        scenarios = scenarios.filter(
+          (s) =>
+            Array.isArray(s.tags) &&
+            s.tags.some((t) => String(t).toLowerCase() === tLower)
+        );
+      }
+      if (controllerFilter && controllerFilter.trim()) {
+        const needle = controllerFilter.trim().toLowerCase();
+        const projEps = await db.query.endpoints.findMany({ where: eq(endpoints.projectId, id) });
+        const epMap = new Map(projEps.map((e) => [e.id, e]));
+        scenarios = scenarios.filter((s) => {
+          const ep = epMap.get(s.endpointId);
+          const ctrl = ep ? resolveControllerName(ep).toLowerCase() : '';
+          const tagMatch =
+            ep && Array.isArray(ep.tags) && ep.tags.some((t) => String(t).toLowerCase().includes(needle));
+          const pathMatch = String((s.request as any)?.path || '').toLowerCase().includes(needle);
+          return ctrl.includes(needle) || Boolean(tagMatch) || pathMatch;
+        });
+      }
       if (search) {
         const q = search.toLowerCase();
         scenarios = scenarios.filter(
@@ -538,19 +613,103 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
         );
       }
 
-      return reply.send({ success: true, data: scenarios });
+      const total = scenarios.length;
+      const hasPagination = page !== undefined || pageSize !== undefined;
+      let pagination:
+        | { page: number; pageSize: number; total: number; totalPages: number; hasMore: boolean }
+        | undefined;
+      if (hasPagination) {
+        const p = Math.max(1, Number(page) || 1);
+        const ps = Math.min(200, Math.max(1, Number(pageSize) || 50));
+        scenarios = scenarios.slice((p - 1) * ps, p * ps);
+        pagination = {
+          page: p,
+          pageSize: ps,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / ps)),
+          hasMore: p * ps < total,
+        };
+      }
+
+      const data =
+        summaryOnly === 'true'
+          ? scenarios.map((s) => ({
+              id: s.id,
+              endpointId: s.endpointId,
+              flowId: s.flowId,
+              name: s.name,
+              category: s.category,
+              subcategory: s.subcategory,
+              priority: s.priority,
+              method: (s.request as any)?.method,
+              path: (s.request as any)?.path,
+              tags: s.tags,
+              enabled: s.enabled,
+              lastStatus: s.lastStatus,
+              lastRunAt: s.lastRunAt,
+            }))
+          : scenarios;
+
+      return reply.send({
+        success: true,
+        data,
+        ...(pagination ? { pagination } : {}),
+      });
     }
   );
 
-  // GET /api/projects/:id/flows — List business flows for a project
-  app.get<{ Params: { id: string } }>('/api/projects/:id/flows', async (req, reply) => {
+  // GET /api/projects/:id/flows — List business flows for a project (with filtering, pagination, and summaryOnly)
+  app.get<{
+    Params: { id: string };
+    Querystring: {
+      page?: string;
+      pageSize?: string;
+      domain?: string;
+      search?: string;
+      summaryOnly?: string;
+    };
+  }>('/api/projects/:id/flows', async (req, reply) => {
     const { id } = req.params;
-    const [flows, projectEndpoints] = await Promise.all([
+    const { page, pageSize, domain, search, summaryOnly } = req.query;
+    const [allFlows, projectEndpoints] = await Promise.all([
       db.query.businessFlows.findMany({ where: eq(businessFlows.projectId, id) }),
       db.query.endpoints.findMany({ where: eq(endpoints.projectId, id) }),
     ]);
     const epMap = new Map(projectEndpoints.map((e) => [e.id, e]));
 
+    let flows = allFlows;
+    if (domain && domain.trim()) {
+      const dLower = domain.trim().toLowerCase();
+      flows = flows.filter((f) => String(f.domain || '').toLowerCase() === dLower);
+    }
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      flows = flows.filter(
+        (f) =>
+          f.name.toLowerCase().includes(q) ||
+          String(f.description || '').toLowerCase().includes(q)
+      );
+    }
+
+    const total = flows.length;
+    const hasPagination = page !== undefined || pageSize !== undefined;
+    let pagination:
+      | { page: number; pageSize: number; total: number; totalPages: number; hasMore: boolean }
+      | undefined;
+    if (hasPagination) {
+      const p = Math.max(1, Number(page) || 1);
+      const ps = Math.min(200, Math.max(1, Number(pageSize) || 50));
+      flows = flows.slice((p - 1) * ps, p * ps);
+      pagination = {
+        page: p,
+        pageSize: ps,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / ps)),
+        hasMore: p * ps < total,
+      };
+    }
+
+    const isSummary = summaryOnly === 'true';
     const flowsWithSteps = await Promise.all(
       flows.map(async (flow) => {
         const steps = (
@@ -561,17 +720,42 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
           .sort((a, b) => a.stepOrder - b.stepOrder)
           .map((s) => {
             const ep = epMap.get(s.endpointId);
-            return {
-              ...s,
-              method: ep?.method || 'GET',
-              path: s.pathOverride || ep?.path || '/',
-            };
+            const method = ep?.method || 'GET';
+            const path = s.pathOverride || ep?.path || '/';
+            if (isSummary) {
+              return {
+                id: s.id,
+                stepOrder: s.stepOrder,
+                method,
+                path,
+                action: s.action,
+                persona: s.persona,
+                expectedStatus: s.expectedStatus,
+              };
+            }
+            return { ...s, method, path };
           });
+        if (isSummary) {
+          return {
+            id: flow.id,
+            name: flow.name,
+            description: flow.description,
+            domain: flow.domain,
+            status: flow.status,
+            priority: flow.priority,
+            stepCount: steps.length,
+            steps,
+          };
+        }
         return { ...flow, steps };
       })
     );
 
-    return reply.send({ success: true, data: flowsWithSteps });
+    return reply.send({
+      success: true,
+      data: flowsWithSteps,
+      ...(pagination ? { pagination } : {}),
+    });
   });
 
   // GET /api/runs/:id — Get details and results for a run
@@ -700,13 +884,15 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
-      const [baseRun, targetRun, baseResults, targetResults, projectEndpoints] = await Promise.all([
-        db.query.testRuns.findFirst({ where: eq(testRuns.id, baseId) }),
-        db.query.testRuns.findFirst({ where: eq(testRuns.id, targetId) }),
-        db.query.testResults.findMany({ where: eq(testResults.runId, baseId) }),
-        db.query.testResults.findMany({ where: eq(testResults.runId, targetId) }),
-        db.query.endpoints.findMany({ where: eq(endpoints.projectId, id) }),
-      ]);
+      const [baseRun, targetRun, baseResults, targetResults, projectEndpoints, projectScenarios] =
+        await Promise.all([
+          db.query.testRuns.findFirst({ where: eq(testRuns.id, baseId) }),
+          db.query.testRuns.findFirst({ where: eq(testRuns.id, targetId) }),
+          db.query.testResults.findMany({ where: eq(testResults.runId, baseId) }),
+          db.query.testResults.findMany({ where: eq(testResults.runId, targetId) }),
+          db.query.endpoints.findMany({ where: eq(endpoints.projectId, id) }),
+          db.query.testScenarios.findMany({ where: eq(testScenarios.projectId, id) }),
+        ]);
 
       if (!baseRun || !targetRun) {
         return reply.status(404).send({
@@ -722,6 +908,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
         targetResults: targetResults as any,
         baseEndpoints: projectEndpoints as any,
         targetEndpoints: projectEndpoints as any,
+        scenarios: projectScenarios as any,
       });
 
       return reply.send({ success: true, data: diff });
@@ -750,10 +937,11 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
     const latest = runs[0];
     const previous = runs[1];
 
-    const [prevResults, latestResults, projectEndpoints] = await Promise.all([
+    const [prevResults, latestResults, projectEndpoints, projectScenarios] = await Promise.all([
       db.query.testResults.findMany({ where: eq(testResults.runId, previous.id) }),
       db.query.testResults.findMany({ where: eq(testResults.runId, latest.id) }),
       db.query.endpoints.findMany({ where: eq(endpoints.projectId, id) }),
+      db.query.testScenarios.findMany({ where: eq(testScenarios.projectId, id) }),
     ]);
 
     const diff = RegressionAnalyzer.compare({
@@ -763,6 +951,7 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       targetResults: latestResults as any,
       baseEndpoints: projectEndpoints as any,
       targetEndpoints: projectEndpoints as any,
+      scenarios: projectScenarios as any,
     });
 
     return reply.send({

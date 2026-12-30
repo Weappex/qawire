@@ -20,15 +20,63 @@ export const endpointRoutes: FastifyPluginAsync = async (app: FastifyInstance) =
   const analyzerAgent = new AnalyzerAgent();
   const healthCalculator = new HealthScoreCalculator();
 
-  // GET /api/projects/:projectId/endpoints — List endpoints (with query filters)
+  app.addHook('preHandler', async (request, reply) => {
+    const params = request.params as { projectId?: string } | undefined;
+    if (
+      params?.projectId !== undefined &&
+      (!params.projectId.trim() || params.projectId === 'undefined' || params.projectId === 'null')
+    ) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'A valid projectId is required' },
+      });
+    }
+  });
+
+  // GET /api/projects/:projectId/endpoints — List endpoints (with query filters, pagination, and summaryOnly)
   app.get('/:projectId/endpoints', async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const query = request.query as any;
+    const query = (request.query as any) || {};
 
     const list = await endpointService.listByProject(projectId, query);
+    const total = list.length;
+    const hasPagination = query.page !== undefined || query.pageSize !== undefined;
+    let paged = list as any[];
+    let pagination:
+      | { page: number; pageSize: number; total: number; totalPages: number; hasMore: boolean }
+      | undefined;
+
+    if (hasPagination) {
+      const page = Math.max(1, Number(query.page) || 1);
+      const pageSize = Math.min(200, Math.max(1, Number(query.pageSize) || 50));
+      paged = list.slice((page - 1) * pageSize, page * pageSize) as any[];
+      pagination = {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        hasMore: page * pageSize < total,
+      };
+    }
+
+    const summaryOnly = query.summaryOnly === 'true' || query.summaryOnly === true;
+    const data = summaryOnly
+      ? paged.map((ep) => ({
+          id: ep.id,
+          method: ep.method,
+          path: ep.path,
+          summary: ep.summary,
+          tags: ep.tags,
+          authRequired: ep.authRequired,
+          fieldCount: ep.fieldCount,
+          lastTestStatus: ep.lastTestStatus,
+        }))
+      : paged;
+
     return reply.send({
       success: true,
-      data: list,
+      data,
+      ...(pagination ? { pagination } : {}),
     });
   });
 

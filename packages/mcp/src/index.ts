@@ -9,7 +9,7 @@ import { QawireApiClient } from './client.js';
 
 const client = new QawireApiClient();
 
-const QAWIRE_MCP_INSTRUCTIONS = `Qawire is an autonomous API Quality & Security Testing Platform with 37 Agent-Native Zero-LLM tools.
+const QAWIRE_MCP_INSTRUCTIONS = `Qawire is an autonomous API Quality & Security Testing Platform with 47 Agent-Native Zero-LLM tools.
 Qawire MCP NEVER makes hidden external LLM/AI API calls — YOU (the calling AI Agent) are the intelligence layer with direct access to the codebase, DTOs, and domain rules. Qawire handles deterministic scanning, baseline scenario generation, DAG execution, state chaining, assertion evaluation, mechanical Pass 1 self-healing, reporting, and live-grounded frontend blueprinting.
 
 Recommended Agent-Native End-to-End Workflow:
@@ -63,6 +63,27 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 // 2. Handle Tool Invocations
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args = {} } = request.params;
+
+  const toolDef = QAWIRE_TOOLS.find((t) => t.name === name);
+  const requiredFields = ((toolDef?.inputSchema as any)?.required || []) as string[];
+  for (const field of requiredFields) {
+    const val = (args as any)?.[field];
+    if (
+      val === undefined ||
+      val === null ||
+      (typeof val === 'string' && (!val.trim() || val === 'undefined' || val === 'null'))
+    ) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `Validation error for ${name}: required parameter "${field}" is missing or invalid.`,
+          },
+        ],
+      };
+    }
+  }
 
   try {
     switch (name) {
@@ -146,19 +167,24 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'qawire_scan_api': {
-        const result = await client.scanApi((args as any).projectId);
+        const result = await client.scanApi((args as any).projectId, {
+          pruneStale: (args as any).pruneStale,
+          codebasePath: (args as any).codebasePath,
+        });
         const savedCount =
           result.endpointsSaved ?? result.endpointsFound ?? result.endpointsCount ?? result.length ?? 0;
         const protoSuffix = result.protocols
           ? ` (Protocols: ${result.protocols.grpcServices ?? 0} gRPC service(s), ${result.protocols.wsHubs ?? 0} WS/SignalR hub(s))`
           : '';
+        const driftCount = Array.isArray(result.payloadDrift) ? result.payloadDrift.length : 0;
+        const driftSuffix = driftCount > 0 ? ` [${driftCount} payload drift warning(s)]` : '';
         return {
           content: [
             {
               type: 'text',
               text: JSON.stringify(
                 {
-                  message: `API scanned successfully. ${savedCount} endpoints mapped.${protoSuffix}`,
+                  message: `API scanned successfully. ${savedCount} endpoints mapped.${protoSuffix}${driftSuffix}`,
                   endpoints: result,
                 },
                 null,
@@ -170,14 +196,35 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'qawire_list_endpoints': {
-        const endpoints = await client.getEndpoints((args as any).projectId);
+        const {
+          projectId,
+          page,
+          pageSize,
+          controllerFilter,
+          tag,
+          method,
+          search,
+          summaryOnly,
+        } = args as any;
+        const env = await client.getEndpointsPaged(projectId, {
+          page,
+          pageSize,
+          controllerFilter,
+          tag,
+          method,
+          search,
+          summaryOnly,
+        });
+        const endpoints = env.data || [];
         return {
           content: [
             {
               type: 'text',
               text: JSON.stringify(
                 {
-                  totalEndpoints: endpoints.length,
+                  totalEndpoints: env.pagination?.total ?? endpoints.length,
+                  returnedCount: endpoints.length,
+                  ...(env.pagination ? { pagination: env.pagination } : {}),
                   endpoints,
                 },
                 null,
@@ -229,6 +276,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           scenarioIds,
           tags,
           skipUnresolvedState,
+          isolatedState,
           variables,
           defaultHeaders,
         } = args as any;
@@ -241,6 +289,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           scenarioIds,
           tags,
           skipUnresolvedState,
+          isolatedState,
           variables,
           defaultHeaders,
         });
@@ -460,10 +509,30 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'qawire_list_scenarios': {
-        const rawScenarios = await client.listScenarios(
-          (args as any).projectId,
-          (args as any).category
-        );
+        const {
+          projectId,
+          category,
+          controllerFilter,
+          tag,
+          method,
+          search,
+          excludeFlowSteps,
+          page,
+          pageSize,
+          summaryOnly,
+        } = args as any;
+        const env = await client.listScenariosPaged(projectId, {
+          category,
+          controllerFilter,
+          tag,
+          method,
+          search,
+          excludeFlowSteps,
+          page,
+          pageSize,
+          summaryOnly,
+        });
+        const rawScenarios = env.data;
         const scenarios = Array.isArray(rawScenarios)
           ? rawScenarios
           : (rawScenarios as any)?.items || [];
@@ -472,27 +541,34 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             {
               type: 'text',
               text: JSON.stringify(
-                scenarios.map((s: any) => ({
-                  id: s.id,
-                  name: s.name,
-                  category: s.category,
-                  enabled: s.enabled,
-                  endpointMethod: s.request?.method,
-                  endpointPath: s.request?.path,
-                  persona: s.request?.persona || null,
-                  requestBody: s.request?.body,
-                  expectedStatus: s.expected?.statusCode,
-                  expectedStatusCodes: s.expected?.statusCodes,
-                  expectedRange: s.expected?.statusCodeRange,
-                  fieldTypes: s.expected?.fieldTypes,
-                  expressions: s.expected?.expressions,
-                  businessAssertions: s.expected?.businessAssertions,
-                  dependsOn: s.dependsOn,
-                  requiresState: s.requiresState,
-                  producesState: s.producesState,
-                  lastStatus: s.lastStatus,
-                  description: s.description,
-                })),
+                summaryOnly
+                  ? {
+                      totalScenarios: env.pagination?.total ?? scenarios.length,
+                      returnedCount: scenarios.length,
+                      ...(env.pagination ? { pagination: env.pagination } : {}),
+                      scenarios,
+                    }
+                  : scenarios.map((s: any) => ({
+                      id: s.id,
+                      name: s.name,
+                      category: s.category,
+                      enabled: s.enabled,
+                      endpointMethod: s.request?.method,
+                      endpointPath: s.request?.path,
+                      persona: s.request?.persona || null,
+                      requestBody: s.request?.body,
+                      expectedStatus: s.expected?.statusCode,
+                      expectedStatusCodes: s.expected?.statusCodes,
+                      expectedRange: s.expected?.statusCodeRange,
+                      fieldTypes: s.expected?.fieldTypes,
+                      expressions: s.expected?.expressions,
+                      businessAssertions: s.expected?.businessAssertions,
+                      dependsOn: s.dependsOn,
+                      requiresState: s.requiresState,
+                      producesState: s.producesState,
+                      lastStatus: s.lastStatus,
+                      description: s.description,
+                    })),
                 null,
                 2
               ),
@@ -604,12 +680,29 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'qawire_list_flows': {
-        const flows = await client.listFlows((args as any).projectId);
+        const { projectId, page, pageSize, domain, search, summaryOnly } = args as any;
+        const env = await client.listFlowsPaged(projectId, {
+          page,
+          pageSize,
+          domain,
+          search,
+          summaryOnly,
+        });
+        const flows = env.data || [];
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify({ totalFlows: flows.length, flows }, null, 2),
+              text: JSON.stringify(
+                {
+                  totalFlows: env.pagination?.total ?? flows.length,
+                  returnedCount: flows.length,
+                  ...(env.pagination ? { pagination: env.pagination } : {}),
+                  flows,
+                },
+                null,
+                2
+              ),
             },
           ],
         };
@@ -818,6 +911,90 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       case 'qawire_get_load_run': {
         const { projectId, runId } = args as any;
         const result = await client.getLoadRun(projectId, runId);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_delete_project': {
+        const { projectId } = args as any;
+        const result = await client.deleteProject(projectId);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_delete_flow': {
+        const { projectId, flowId } = args as any;
+        const result = await client.deleteFlow(projectId, flowId);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_delete_protocol_test': {
+        const { projectId, testId } = args as any;
+        const result = await client.deleteProtocolTest(projectId, testId);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_get_drift': {
+        const { projectId, base, target } = args as any;
+        const result = await client.getDrift(projectId, base, target);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_activate_environment': {
+        const { projectId, environment } = args as any;
+        const result = await client.activateEnvironment(projectId, environment);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_test_webhook': {
+        const { projectId, webhookId } = args as any;
+        const result = await client.testWebhook(projectId, webhookId);
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_compose_assertions': {
+        const { projectId, prompt, endpointId, method, path: reqPath, sampleResponse } = args as any;
+        const result = await client.composeAssertions(projectId, {
+          prompt,
+          endpointId,
+          method,
+          path: reqPath,
+          sampleResponse,
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_get_executive_report': {
+        const { projectId, clientName, auditorName, reportTitle, accentColor } = args as any;
+        const result = await client.getExecutiveReport(projectId, {
+          clientName,
+          auditorName,
+          reportTitle,
+          accentColor,
+        });
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  exportUrl: result.url,
+                  htmlLength: result.html.length,
+                  html: result.html,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      case 'qawire_get_settings': {
+        const result = await client.getSettings();
+        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      }
+
+      case 'qawire_get_license': {
+        const result = await client.getLicense();
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       }
 

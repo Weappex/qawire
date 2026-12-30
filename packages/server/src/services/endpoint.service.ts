@@ -1,7 +1,7 @@
 import { db, sqliteClient } from '../db/index.js';
 import { endpoints, fields, validationRules, projects, testScenarios } from '../db/schema.js';
 import { eq, and, count } from 'drizzle-orm';
-import { createId, Endpoint } from '@qawire/shared';
+import { createId, Endpoint, resolveControllerName } from '@qawire/shared';
 
 export class EndpointService {
   async listByProject(
@@ -9,6 +9,7 @@ export class EndpointService {
     filters: {
       method?: string;
       tag?: string;
+      controllerFilter?: string;
       search?: string;
       authRequired?: string | boolean;
       hasFailures?: string | boolean;
@@ -28,6 +29,17 @@ export class EndpointService {
       filtered = filtered.filter((ep) =>
         Array.isArray(ep.tags) && ep.tags.some((t: string) => t.toLowerCase() === targetTag)
       );
+    }
+
+    if (filters.controllerFilter && filters.controllerFilter.trim()) {
+      const targetCtrl = filters.controllerFilter.trim().toLowerCase();
+      filtered = filtered.filter((ep) => {
+        const tagMatch =
+          Array.isArray(ep.tags) &&
+          ep.tags.some((t: string) => String(t).toLowerCase().includes(targetCtrl));
+        const ctrlName = resolveControllerName(ep).toLowerCase();
+        return tagMatch || ctrlName.includes(targetCtrl);
+      });
     }
 
     if (filters.search) {

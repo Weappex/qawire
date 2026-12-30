@@ -5,12 +5,21 @@ import { QAWIRE_TOOLS } from './tools.js';
 import { QawireApiClient } from './client.js';
 
 describe('@qawire/mcp Zero-LLM Refactor & Client Diagnostics', () => {
-  it('exposes exactly 37 Agent-Native Zero-LLM tools without compose_* or useAi/inferAi', () => {
-    expect(QAWIRE_TOOLS).toHaveLength(37);
+  it('exposes 47 MCP tools (37 core + 10 Issue #3 parity tools) without compose_flow or useAi/inferAi', () => {
+    expect(QAWIRE_TOOLS).toHaveLength(47);
 
     const names = QAWIRE_TOOLS.map((t) => t.name);
-    expect(names).not.toContain('qawire_compose_assertions');
     expect(names).not.toContain('qawire_compose_flow');
+    expect(names).toContain('qawire_compose_assertions');
+    expect(names).toContain('qawire_delete_project');
+    expect(names).toContain('qawire_delete_flow');
+    expect(names).toContain('qawire_delete_protocol_test');
+    expect(names).toContain('qawire_get_drift');
+    expect(names).toContain('qawire_activate_environment');
+    expect(names).toContain('qawire_test_webhook');
+    expect(names).toContain('qawire_get_executive_report');
+    expect(names).toContain('qawire_get_settings');
+    expect(names).toContain('qawire_get_license');
     expect(names).toContain('qawire_batch_upsert_scenarios');
     expect(names).toContain('qawire_discover_protocols');
     expect(names).toContain('qawire_get_protocol_catalog');
@@ -183,6 +192,17 @@ describe('@qawire/mcp Zero-LLM Refactor & Client Diagnostics', () => {
       qawire_run_websocket_test: execOpen,
       qawire_run_grpc_test: execOpen,
       qawire_run_load_test: execOpen,
+
+      qawire_delete_project: destructiveLocal,
+      qawire_delete_flow: destructiveLocal,
+      qawire_delete_protocol_test: destructiveLocal,
+      qawire_get_drift: readOnlyLocal,
+      qawire_activate_environment: mutateIdempotentLocal,
+      qawire_test_webhook: execOpen,
+      qawire_compose_assertions: readOnlyLocal,
+      qawire_get_executive_report: readOnlyLocal,
+      qawire_get_settings: readOnlyLocal,
+      qawire_get_license: readOnlyLocal,
     };
 
     expect(Object.keys(expectedAnnotations).sort()).toEqual(QAWIRE_TOOLS.map((t) => t.name).sort());
@@ -272,6 +292,16 @@ describe('@qawire/mcp Zero-LLM Refactor & Client Diagnostics', () => {
       qawire_run_grpc_test: () => client.runGrpcTest('prj_1', { testId: 'pt_2' }),
       qawire_run_load_test: () => client.runLoadTest('prj_1', { config: { mode: 'staged_vus', stages: [] } }),
       qawire_get_load_run: () => client.getLoadRun('prj_1', 'lrun_1'),
+      qawire_delete_project: () => client.deleteProject('prj_1'),
+      qawire_delete_flow: () => client.deleteFlow('prj_1', 'flow_1'),
+      qawire_delete_protocol_test: () => client.deleteProtocolTest('prj_1', 'pt_1'),
+      qawire_get_drift: () => client.getDrift('prj_1'),
+      qawire_activate_environment: () => client.activateEnvironment('prj_1', 'staging'),
+      qawire_test_webhook: () => client.testWebhook('prj_1'),
+      qawire_compose_assertions: () => client.composeAssertions('prj_1', { prompt: 'status is 200' }),
+      qawire_get_executive_report: () => client.getExecutiveReport('prj_1'),
+      qawire_get_settings: () => client.getSettings(),
+      qawire_get_license: () => client.getLicense(),
     };
 
     try {

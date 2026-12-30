@@ -39,6 +39,84 @@ export interface RefineResult {
   findings: RefineFinding[];
 }
 
+/**
+ * Parse RFC 9110 / ASP.NET ProblemDetails dotted and indexed keys.
+ * e.g. "Steps[0].SimulatedRole" -> ["Steps", 0, "SimulatedRole"]
+ *      "$.Items[2].Product.Sku" -> ["Items", 2, "Product", "Sku"]
+ */
+export function parseProblemDetailsPath(errField: string): Array<string | number> {
+  const cleaned = String(errField || '').replace(/^\$\.?/, '').trim();
+  if (!cleaned) return [];
+  const segments: Array<string | number> = [];
+  const re = /([^.[\]]+)|\[(\d+)\]/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(cleaned)) !== null) {
+    if (match[1] !== undefined) {
+      segments.push(match[1].trim());
+    } else if (match[2] !== undefined) {
+      segments.push(Number(match[2]));
+    }
+  }
+  return segments;
+}
+
+function toCamelCaseKey(key: string): string {
+  if (!key) return key;
+  return key.charAt(0).toLowerCase() + key.slice(1);
+}
+
+function findKeyCaseInsensitive(obj: Record<string, any>, targetKey: string): string {
+  if (Object.prototype.hasOwnProperty.call(obj, targetKey)) return targetKey;
+  const lower = targetKey.toLowerCase();
+  const matched = Object.keys(obj).find((k) => k.toLowerCase() === lower);
+  return matched ?? toCamelCaseKey(targetKey);
+}
+
+function setNestedFieldCaseAware(
+  root: Record<string, any>,
+  segments: Array<string | number>,
+  value: any
+): void {
+  if (segments.length === 0) return;
+  let current: any = root;
+
+  for (let i = 0; i < segments.length - 1; i++) {
+    const seg = segments[i];
+    const nextSeg = segments[i + 1];
+
+    if (typeof seg === 'string') {
+      const resolvedKey = findKeyCaseInsensitive(current, seg);
+      if (typeof nextSeg === 'number') {
+        if (!Array.isArray(current[resolvedKey])) {
+          current[resolvedKey] = [];
+        } else {
+          current[resolvedKey] = [...current[resolvedKey]];
+        }
+      } else if (!current[resolvedKey] || typeof current[resolvedKey] !== 'object' || Array.isArray(current[resolvedKey])) {
+        current[resolvedKey] = {};
+      } else {
+        current[resolvedKey] = { ...current[resolvedKey] };
+      }
+      current = current[resolvedKey];
+    } else if (Array.isArray(current)) {
+      if (!current[seg] || typeof current[seg] !== 'object' || Array.isArray(current[seg])) {
+        current[seg] = typeof nextSeg === 'number' ? [] : {};
+      } else {
+        current[seg] = Array.isArray(current[seg]) ? [...current[seg]] : { ...current[seg] };
+      }
+      current = current[seg];
+    }
+  }
+
+  const last = segments[segments.length - 1];
+  if (typeof last === 'string' && current && typeof current === 'object' && !Array.isArray(current)) {
+    const resolvedKey = findKeyCaseInsensitive(current, last);
+    current[resolvedKey] = value;
+  } else if (typeof last === 'number' && Array.isArray(current)) {
+    current[last] = value;
+  }
+}
+
 export class RefineAgent {
   /**
    * Analyzes failed test results from a run and produces self-healing patches
@@ -61,7 +139,8 @@ export class RefineAgent {
       status: string;
       responseData: any;
       requestData?: any;
-    }> = []
+    }> = [],
+    options?: { includeBusinessFlows?: boolean }
   ): {
     updatedScenarios: TestScenario[];
     result: RefineResult;
@@ -366,6 +445,11 @@ export class RefineAgent {
       const body = resp.body || {};
       const bodyStr = typeof body === 'string' ? body : JSON.stringify(body);
       const isHappyPath = scenario.category === 'happy' || scenario.name.includes('[Happy Path]');
+      const includeBusinessFlows = options?.includeBusinessFlows !== false;
+      const isRepairableForValidation =
+        isHappyPath ||
+        (includeBusinessFlows &&
+          (scenario.category === 'business' || scenario.subcategory === 'flow_step'));
 
       let scenarioModified = false;
       const finding: RefineFinding = {
@@ -429,37 +513,43 @@ export class RefineAgent {
         }
       }
 
-      // ── 2. Validation Errors on Happy Path (400 Bad Request) ──
-      if (statusCode === 400 && isHappyPath && typeof body === 'object') {
+      // ── 2. Validation Errors on Happy Path / Business / Flow Steps (400 Bad Request) ──
+      if (statusCode === 400 && isRepairableForValidation && typeof body === 'object') {
         const bodyClone = { ...(scenario.request.body || {}) };
         const epInfo = extractEntityFromEndpointPath(scenario.request.path, scenario.request.method);
         let fixedValidation = false;
 
-        // Check ASP.NET ProblemDetails / RFC 9110 errors dictionary
+        // Check ASP.NET ProblemDetails / RFC 9110 errors dictionary (supports nested paths like Steps[0].SimulatedRole)
         if (body.errors && typeof body.errors === 'object') {
           for (const [errField, _messages] of Object.entries(body.errors)) {
-            const cleanFieldName = errField.replace(/^\$\./, '').split('[')[0].trim();
+            const pathSegments = parseProblemDetailsPath(errField);
+            const leafSegment = [...pathSegments].reverse().find((s): s is string => typeof s === 'string') || '';
+            const cleanFieldName = leafSegment.trim();
+            const rootFieldName = typeof pathSegments[0] === 'string' ? pathSegments[0] : cleanFieldName;
             const lowerFld = cleanFieldName.toLowerCase();
 
             // Do NOT inject synthetic wrapper/container parameter names
             if (
-              cleanFieldName === 'command' ||
-              cleanFieldName === 'request' ||
-              cleanFieldName === 'query' ||
-              cleanFieldName === 'dto' ||
-              cleanFieldName === 'model' ||
-              cleanFieldName === '$' ||
+              rootFieldName === 'command' ||
+              rootFieldName === 'request' ||
+              rootFieldName === 'query' ||
+              rootFieldName === 'dto' ||
+              rootFieldName === 'model' ||
+              rootFieldName === '$' ||
               cleanFieldName === ''
             ) {
               continue;
             }
 
-            if (lowerFld === 'ids' || lowerFld.endsWith('ids') || Array.isArray(bodyClone[cleanFieldName])) {
+            const isNestedPath = pathSegments.length > 1;
+            let suggestedValue: any;
+
+            if (lowerFld === 'ids' || lowerFld.endsWith('ids') || (!isNestedPath && Array.isArray(bodyClone[cleanFieldName]))) {
               const targetKey =
                 lowerFld === 'ids'
                   ? epInfo.entityKey
                   : normalizeEntityKey(cleanFieldName);
-              bodyClone[cleanFieldName] = [
+              suggestedValue = [
                 targetKey ? `{{state:ENTITY_${targetKey}_ID}}` : '{{state:LAST_ID}}',
               ];
             } else if (
@@ -468,33 +558,33 @@ export class RefineAgent {
               lowerFld.includes('gender') ||
               lowerFld.endsWith('type')
             ) {
-              bodyClone[cleanFieldName] = 1;
+              suggestedValue = 1;
             } else if (lowerFld.includes('guardianprimaryphone') || lowerFld.includes('primaryphone')) {
-              bodyClone[cleanFieldName] = '+15550101234';
+              suggestedValue = '+15550101234';
             } else if (lowerFld.includes('address')) {
-              bodyClone[cleanFieldName] = "Springfield, US";
+              suggestedValue = 'Springfield, US';
             } else if (lowerFld.includes('admissionnumber') || lowerFld.includes('admission')) {
-              bodyClone[cleanFieldName] = `adm_{{$random}}`;
+              suggestedValue = `adm_{{$random}}`;
             } else if (lowerFld.includes('nationalid') || lowerFld.includes('guardiannationalid')) {
-              bodyClone[cleanFieldName] = `nid_{{$random}}`;
+              suggestedValue = `nid_{{$random}}`;
             } else if (lowerFld.includes('nationality')) {
-              bodyClone[cleanFieldName] = 'Yemeni';
+              suggestedValue = 'Yemeni';
             } else if (lowerFld.includes('arabic') || lowerFld.endsWith('ar')) {
-              bodyClone[cleanFieldName] = 'Alex Rivera';
+              suggestedValue = 'Alex Rivera';
             } else if (lowerFld.includes('english') || lowerFld.endsWith('en')) {
-              bodyClone[cleanFieldName] = 'Alex Rivera';
+              suggestedValue = 'Alex Rivera';
             } else if (lowerFld.includes('phone') || lowerFld.includes('mobile')) {
-              bodyClone[cleanFieldName] = '+15550101234';
+              suggestedValue = '+15550101234';
             } else if (
               /\b(date|dob|deadline|time|from|until|effective)\b/i.test(cleanFieldName) ||
               /(date|dob|deadline|time|createdat|updatedat|deletedat|expiresat|publishedat|acknowledgedat)$/i.test(
                 lowerFld
               )
             ) {
-              bodyClone[cleanFieldName] = '2026-12-01T10:00:00Z';
+              suggestedValue = '2026-12-01T10:00:00Z';
             } else if (lowerFld.endsWith('id') || lowerFld.includes('guid')) {
               if (lowerFld === 'id') {
-                bodyClone[cleanFieldName] =
+                suggestedValue =
                   epInfo.operationKind === 'create'
                     ? '{{$uuid}}'
                     : epInfo.entityKey
@@ -502,27 +592,33 @@ export class RefineAgent {
                       : '{{state:LAST_ID}}';
               } else if (lowerFld === 'parentid' || lowerFld === 'parent_id') {
                 const parentKey = epInfo.parentEntityKey || epInfo.entityKey;
-                bodyClone[cleanFieldName] = parentKey
+                suggestedValue = parentKey
                   ? `{{state:ENTITY_${parentKey}_ID}}`
                   : '{{state:LAST_ID}}';
               } else {
                 const fkEntity = normalizeEntityKey(cleanFieldName);
                 if (fkEntity && fkEntity !== 'ID') {
-                  bodyClone[cleanFieldName] = `{{state:ENTITY_${fkEntity}_ID}}`;
+                  suggestedValue = `{{state:ENTITY_${fkEntity}_ID}}`;
                   const creator = findCreationScenario(fkEntity);
                   if (creator && creator.id !== scenario.id) {
                     scenario.dependsOn = Array.from(new Set([...(scenario.dependsOn || []), creator.id]));
                     finding.dependsOnUpdates = scenario.dependsOn;
                   }
                 } else {
-                  bodyClone[cleanFieldName] = '{{$uuid}}';
+                  suggestedValue = '{{$uuid}}';
                 }
               }
             } else {
-              bodyClone[cleanFieldName] = 'valid_qawire_value';
+              suggestedValue = 'valid_qawire_value';
             }
 
-            finding.fieldUpdates.push({ fieldName: cleanFieldName, required: true });
+            if (isNestedPath) {
+              setNestedFieldCaseAware(bodyClone, pathSegments, suggestedValue);
+              finding.fieldUpdates.push({ fieldName: errField.replace(/^\$\.?/, '').trim(), required: true });
+            } else {
+              bodyClone[cleanFieldName] = suggestedValue;
+              finding.fieldUpdates.push({ fieldName: cleanFieldName, required: true });
+            }
             totalFieldsUpdated++;
             fixedValidation = true;
           }

@@ -34,6 +34,92 @@ export interface SpecDriftReport {
   changes: SpecDriftChange[];
 }
 
+export interface PayloadDriftWarning {
+  targetType: 'scenario' | 'flow_step';
+  targetId: string;
+  targetName: string;
+  endpointId: string;
+  method: string;
+  path: string;
+  unknownFields: string[];
+  missingRequiredFields: string[];
+  message: string;
+}
+
+function normalizeSchemaFieldPath(rawPath: string): string {
+  return String(rawPath || '')
+    .replace(/^\$\.?/, '')
+    .replace(/\[\d+\]/g, '[]')
+    .trim()
+    .toLowerCase();
+}
+
+function extractPayloadPaths(
+  payload: any,
+  prefix = ''
+): { allPaths: Map<string, string>; nonEmptyArrayPrefixes: Set<string> } {
+  const allPaths = new Map<string, string>();
+  const nonEmptyArrayPrefixes = new Set<string>();
+
+  const visit = (val: any, cur: string) => {
+    if (val === null || val === undefined) return;
+    if (Array.isArray(val)) {
+      if (cur && val.length > 0 && val.some((item) => item && typeof item === 'object' && !Array.isArray(item))) {
+        nonEmptyArrayPrefixes.add(`${cur.toLowerCase()}[]`);
+      }
+      for (const item of val) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          visit(item, `${cur}[]`);
+        }
+      }
+      return;
+    }
+    if (typeof val === 'object') {
+      for (const [k, v] of Object.entries(val)) {
+        const displayPath = cur ? `${cur}.${k}` : k;
+        const normPath = normalizeSchemaFieldPath(displayPath);
+        if (!allPaths.has(normPath)) {
+          allPaths.set(normPath, displayPath);
+        }
+        if (v && typeof v === 'object') {
+          visit(v, displayPath);
+        }
+      }
+    }
+  };
+
+  visit(payload, prefix);
+  return { allPaths, nonEmptyArrayPrefixes };
+}
+
+function matchPathWithTemplates(
+  method: string,
+  rawPath: string,
+  endpoints: Array<BlueprintEndpoint & { id?: string }>
+): (BlueprintEndpoint & { id?: string }) | undefined {
+  const upper = method.toUpperCase();
+  const clean = String(rawPath || '').split('?')[0].replace(/\/+$/, '') || '/';
+  const exact = endpoints.find(
+    (e) =>
+      e.method.toUpperCase() === upper &&
+      ((String(e.path || '').split('?')[0].replace(/\/+$/, '') || '/') === clean)
+  );
+  if (exact) return exact;
+
+  const stepSegs = clean.split('/').filter(Boolean);
+  for (const ep of endpoints) {
+    if (ep.method.toUpperCase() !== upper) continue;
+    const epSegs = (String(ep.path || '').split('?')[0].replace(/\/+$/, '') || '/').split('/').filter(Boolean);
+    if (epSegs.length !== stepSegs.length) continue;
+    const ok = epSegs.every((seg, idx) => {
+      if (seg.toLowerCase() === stepSegs[idx].toLowerCase()) return true;
+      return /^\{[^}]+\}$/.test(seg) || (seg.startsWith(':') && seg.length > 1);
+    });
+    if (ok) return ep;
+  }
+  return undefined;
+}
+
 function getEndpointKey(ep: Pick<BlueprintEndpoint, 'method' | 'path'>): string {
   return `${ep.method.toUpperCase()} ${ep.path}`;
 }
@@ -254,5 +340,158 @@ export class SpecDriftAnalyzer {
       },
       changes,
     };
+  }
+
+  /**
+   * Detect schema drift between stored scenarios / flow steps and the current scanned endpoint fields.
+   * Reports unknown payload keys and missing required OpenAPI body fields (including nested array items).
+   */
+  static detectPayloadDrift(
+    currentEndpoints: Array<BlueprintEndpoint & { id?: string }>,
+    scenarios: Array<{
+      id: string;
+      endpointId?: string;
+      name?: string;
+      category?: string | null;
+      subcategory?: string | null;
+      enabled?: boolean;
+      request?: { method?: string; path?: string; body?: any } | null;
+    }>,
+    flowStepsList: Array<{
+      id: string;
+      endpointId?: string;
+      action?: string | null;
+      pathOverride?: string | null;
+      bodyOverrides?: any;
+    }> = []
+  ): PayloadDriftWarning[] {
+    const warnings: PayloadDriftWarning[] = [];
+    const epById = new Map<string, BlueprintEndpoint & { id?: string }>();
+    for (const ep of currentEndpoints) {
+      if (ep.id) epById.set(ep.id, ep);
+    }
+
+    const inspectPayload = (opts: {
+      targetType: 'scenario' | 'flow_step';
+      targetId: string;
+      targetName: string;
+      ep: (BlueprintEndpoint & { id?: string }) | undefined;
+      body: any;
+      checkMissingRequired: boolean;
+    }) => {
+      const { targetType, targetId, targetName, ep, body, checkMissingRequired } = opts;
+      if (!ep || !body || typeof body !== 'object' || Array.isArray(body)) return;
+
+      const bodyFields = (ep.fields || []).filter(
+        (f) => !f.location || f.location === 'body'
+      );
+      if (bodyFields.length === 0) return;
+
+      const knownDisplayByNorm = new Map<string, string>();
+      const knownParentPrefixes = new Set<string>();
+      const requiredFields: Array<{ norm: string; display: string }> = [];
+
+      for (const f of bodyFields) {
+        const display = String((f as any).path || f.name || '').trim();
+        const norm = normalizeSchemaFieldPath(display);
+        if (!norm) continue;
+        knownDisplayByNorm.set(norm, display);
+        // Register ALL dotted ancestor prefixes (e.g. "order", "order.items", "steps")
+        const parts = norm.split('.');
+        let acc = '';
+        for (let i = 0; i < parts.length - 1; i++) {
+          acc = acc ? `${acc}.${parts[i]}` : parts[i];
+          knownParentPrefixes.add(acc);
+          const stripped = acc.replace(/\[\]$/, '');
+          if (stripped) knownParentPrefixes.add(stripped);
+        }
+
+        if (isFieldRequired(f)) {
+          requiredFields.push({ norm, display });
+        }
+      }
+
+      const { allPaths, nonEmptyArrayPrefixes } = extractPayloadPaths(body);
+
+      const unknownFields: string[] = [];
+      for (const [normPath, displayPath] of allPaths.entries()) {
+        if (knownDisplayByNorm.has(normPath) || knownParentPrefixes.has(normPath)) continue;
+        // Skip nested keys under an open-ended object/dictionary field
+        const isUnderUnknownParent = unknownFields.some((u) => {
+          const un = normalizeSchemaFieldPath(u);
+          return normPath.startsWith(`${un}.`) || normPath.startsWith(`${un}[].`);
+        });
+        if (!isUnderUnknownParent) {
+          unknownFields.push(displayPath);
+        }
+      }
+
+      const missingRequiredFields: string[] = [];
+      if (checkMissingRequired) {
+        for (const reqField of requiredFields) {
+          if (allPaths.has(reqField.norm)) continue;
+          // For nested array fields (e.g. steps[].simulatedRole), only flag when parent array has items
+          const arrayIdx = reqField.norm.indexOf('[].');
+          if (arrayIdx !== -1) {
+            const arrayPrefix = reqField.norm.slice(0, arrayIdx + 2);
+            if (!nonEmptyArrayPrefixes.has(arrayPrefix)) continue;
+          }
+          missingRequiredFields.push(reqField.display);
+        }
+      }
+
+      if (unknownFields.length > 0 || missingRequiredFields.length > 0) {
+        const parts: string[] = [];
+        if (unknownFields.length > 0) parts.push(`unknown field(s): ${unknownFields.join(', ')}`);
+        if (missingRequiredFields.length > 0) {
+          parts.push(`missing required field(s): ${missingRequiredFields.join(', ')}`);
+        }
+        warnings.push({
+          targetType,
+          targetId,
+          targetName,
+          endpointId: ep.id || '',
+          method: ep.method.toUpperCase(),
+          path: ep.path,
+          unknownFields,
+          missingRequiredFields,
+          message: `${targetType === 'flow_step' ? 'Flow step' : 'Scenario'} "${targetName}" drifted from ${ep.method.toUpperCase()} ${ep.path} (${parts.join('; ')}).`,
+        });
+      }
+    };
+
+    for (const sc of scenarios) {
+      if (sc.enabled === false) continue;
+      const cat = (sc.category || '').toLowerCase();
+      // Skip intentional negative tests for validation/edge/security
+      if (['validation', 'edge', 'security'].includes(cat)) continue;
+      const req = sc.request || {};
+      const ep =
+        (sc.endpointId ? epById.get(sc.endpointId) : undefined) ||
+        (req.method && req.path ? matchPathWithTemplates(req.method, req.path, currentEndpoints) : undefined);
+
+      inspectPayload({
+        targetType: 'scenario',
+        targetId: sc.id,
+        targetName: sc.name || sc.id,
+        ep,
+        body: req.body,
+        checkMissingRequired: true,
+      });
+    }
+
+    for (const step of flowStepsList) {
+      const ep = step.endpointId ? epById.get(step.endpointId) : undefined;
+      inspectPayload({
+        targetType: 'flow_step',
+        targetId: step.id,
+        targetName: step.action || step.id,
+        ep,
+        body: step.bodyOverrides,
+        checkMissingRequired: true,
+      });
+    }
+
+    return warnings;
   }
 }

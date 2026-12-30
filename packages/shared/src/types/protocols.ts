@@ -51,6 +51,9 @@ export interface WebSocketTestSpec {
   insecureSkipVerify?: boolean;
   connectTimeoutMs?: number;
   totalTimeoutMs?: number;
+  expectedHttpStatus?: number | number[];
+  signalrNegotiate?: boolean;
+  accessToken?: string;
   variables?: Record<string, any>;
   steps: WebSocketStep[];
 }
@@ -75,6 +78,7 @@ export interface WebSocketRunResult {
   handshakeMs: number;
   durationMs: number;
   connected: boolean;
+  httpStatusCode?: number;
   closeCode?: number;
   closeReason?: string;
   framesSent: number;

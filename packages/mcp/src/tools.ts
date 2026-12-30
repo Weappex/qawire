@@ -23,6 +23,10 @@ export const QAWIRE_TOOLS = [
           type: 'string',
           description: 'URL to OpenAPI/Swagger JSON, local codebase directory path, or raw spec',
         },
+        codebasePath: {
+          type: 'string',
+          description: 'Optional local codebase directory path for Hybrid Scan mode (OpenAPI + SignalR/gRPC discovery)',
+        },
         domain: {
           type: 'string',
           description: 'Business domain (e.g. ecommerce, fintech, auth, crm, education, general)',
@@ -119,6 +123,10 @@ export const QAWIRE_TOOLS = [
           type: 'string',
           description: 'Updated OpenAPI URL or local codebase path',
         },
+        codebasePath: {
+          type: 'string',
+          description: 'Optional local codebase directory path for Hybrid Scan mode (stored in config.codebasePath)',
+        },
         domain: { type: 'string', description: 'Updated business domain' },
         authConfig: {
           type: 'object',
@@ -155,13 +163,21 @@ export const QAWIRE_TOOLS = [
   {
     name: 'qawire_scan_api',
     description:
-      'Discover and map REST endpoints/fields (OpenAPI/codebase/URL) AND auto-discover gRPC services (.proto / live Reflection) and WebSocket/SignalR hubs',
+      'Discover and map REST endpoints/fields (OpenAPI/codebase/URL) AND auto-discover gRPC services (.proto / live Reflection) and WebSocket/SignalR hubs. Detects payload drift and optionally prunes stale endpoints.',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: {
           type: 'string',
           description: 'Qawire Project ID',
+        },
+        pruneStale: {
+          type: 'boolean',
+          description: 'When true, remove previously scanned endpoints no longer present in the API spec (preserves manual/flow_step endpoints)',
+        },
+        codebasePath: {
+          type: 'string',
+          description: 'Optional local codebase path for Hybrid Scan mode (OpenAPI endpoints + SignalR/gRPC discovery)',
         },
       },
       required: ['projectId'],
@@ -176,7 +192,7 @@ export const QAWIRE_TOOLS = [
   {
     name: 'qawire_list_endpoints',
     description:
-      'List all discovered endpoints and their fields for a project, organized by Precedence-Ordered Controller categories',
+      'List discovered endpoints for a project with Context Shield pagination, filtering, and compact summaryOnly mode',
     inputSchema: {
       type: 'object',
       properties: {
@@ -184,6 +200,13 @@ export const QAWIRE_TOOLS = [
           type: 'string',
           description: 'Qawire Project ID',
         },
+        page: { type: 'number', description: '1-based page number' },
+        pageSize: { type: 'number', description: 'Items per page (max 200)' },
+        controllerFilter: { type: 'string', description: 'Filter by controller/tag name substring' },
+        tag: { type: 'string', description: 'Exact tag name filter' },
+        method: { type: 'string', description: 'HTTP method filter (GET, POST, PUT, PATCH, DELETE)' },
+        search: { type: 'string', description: 'Substring filter on endpoint path or summary' },
+        summaryOnly: { type: 'boolean', description: 'When true, omit heavy responseSchema and description fields' },
       },
       required: ['projectId'],
     },
@@ -286,6 +309,11 @@ export const QAWIRE_TOOLS = [
           type: 'boolean',
           description:
             'When true, skip scenarios with unresolved {{state:*}} placeholders or missing requiresState keys instead of sending fake 11111111-... UUIDs or literal templates',
+        },
+        isolatedState: {
+          type: 'boolean',
+          description:
+            'When true, isolate runtime state strictly to this run (do not seed stale persisted entity IDs and do not merge runtime variables back into project.config.variables)',
         },
         variables: {
           type: 'object',
@@ -508,7 +536,7 @@ export const QAWIRE_TOOLS = [
   },
   {
     name: 'qawire_list_scenarios',
-    description: 'List test scenarios configured for a project (with optional category filter and payload/dependency details)',
+    description: 'List test scenarios configured for a project with Context Shield pagination, filtering, and compact summaryOnly mode',
     inputSchema: {
       type: 'object',
       properties: {
@@ -520,6 +548,14 @@ export const QAWIRE_TOOLS = [
           type: 'string',
           description: 'Optional category filter (happy, business, validation, edge, security)',
         },
+        controllerFilter: { type: 'string', description: 'Filter by controller/tag name or path substring' },
+        tag: { type: 'string', description: 'Filter by scenario tag' },
+        method: { type: 'string', description: 'Filter by HTTP method' },
+        search: { type: 'string', description: 'Substring filter on scenario name/description' },
+        excludeFlowSteps: { type: 'boolean', description: 'Exclude flow_step scenarios' },
+        page: { type: 'number', description: '1-based page number' },
+        pageSize: { type: 'number', description: 'Items per page (max 200)' },
+        summaryOnly: { type: 'boolean', description: 'When true, omit full request bodies and assertions for compact responses' },
       },
       required: ['projectId'],
     },
@@ -750,11 +786,16 @@ export const QAWIRE_TOOLS = [
   },
   {
     name: 'qawire_list_flows',
-    description: 'List multi-step Business Flows configured for a project (with steps, personas, outputCapture, and assertions)',
+    description: 'List multi-step Business Flows configured for a project with pagination, filtering, and summaryOnly mode',
     inputSchema: {
       type: 'object',
       properties: {
         projectId: { type: 'string', description: 'Qawire Project ID' },
+        page: { type: 'number', description: '1-based page number' },
+        pageSize: { type: 'number', description: 'Items per page (max 200)' },
+        domain: { type: 'string', description: 'Filter by flow domain' },
+        search: { type: 'string', description: 'Substring filter on flow name or description' },
+        summaryOnly: { type: 'boolean', description: 'When true, omit heavy body/header/expected overrides' },
       },
       required: ['projectId'],
     },
@@ -1113,6 +1154,186 @@ export const QAWIRE_TOOLS = [
         runId: { type: 'string', description: 'Load Run ID (lrun_*)' },
       },
       required: ['projectId', 'runId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  // ── Parity Tools (Issue #3) ──
+  {
+    name: 'qawire_delete_project',
+    description: 'Permanently delete a Qawire project and all associated endpoints, scenarios, flows, and runs',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID to delete' },
+      },
+      required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_delete_flow',
+    description: 'Delete a Business Flow and detach/disable its generated step scenarios',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        flowId: { type: 'string', description: 'Business Flow ID to delete' },
+      },
+      required: ['projectId', 'flowId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_delete_protocol_test',
+    description: 'Delete a saved WebSocket or gRPC protocol test',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        testId: { type: 'string', description: 'Protocol Test ID to delete' },
+      },
+      required: ['projectId', 'testId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_get_drift',
+    description: 'Inspect OpenAPI/blueprint snapshots and breaking-change contract drift (optionally comparing two snapshots)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        base: { type: 'string', description: 'Optional baseline snapshot ID' },
+        target: { type: 'string', description: 'Optional target snapshot ID' },
+      },
+      required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_activate_environment',
+    description: 'Quick-switch the active environment profile for a project (or pass null/empty to reset to default)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        environment: { type: 'string', description: 'Environment name/ID to activate (omit to clear)' },
+      },
+      required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_test_webhook',
+    description: 'Send a live test notification payload to configured webhook(s) for a project',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        webhookId: { type: 'string', description: 'Optional specific webhook ID to test' },
+      },
+      required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: 'qawire_compose_assertions',
+    description: 'Compose structured assertions from a natural-language prompt (Arabic or English) grounded in discovered endpoint schemas',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        prompt: { type: 'string', description: 'Natural-language assertion requirement' },
+        endpointId: { type: 'string', description: 'Optional endpoint ID' },
+        method: { type: 'string', description: 'Optional HTTP method' },
+        path: { type: 'string', description: 'Optional endpoint path' },
+        sampleResponse: { description: 'Optional sample response payload to ground assertions' },
+      },
+      required: ['projectId', 'prompt'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_get_executive_report',
+    description: 'Fetch the print-ready Executive HTML/PDF Audit Report for a project (requires Pro/Trial license)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Qawire Project ID' },
+        clientName: { type: 'string', description: 'Optional client name header' },
+        auditorName: { type: 'string', description: 'Optional auditor name header' },
+        reportTitle: { type: 'string', description: 'Optional report title' },
+        accentColor: { type: 'string', description: 'Optional hex accent color' },
+      },
+      required: ['projectId'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_get_settings',
+    description: 'Retrieve Qawire server settings (execution defaults, LLM settings with secrets masked)',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'qawire_get_license',
+    description: 'Retrieve current Qawire license plan, feature flags, and load-testing limits',
+    inputSchema: {
+      type: 'object',
+      properties: {},
     },
     annotations: {
       readOnlyHint: true,

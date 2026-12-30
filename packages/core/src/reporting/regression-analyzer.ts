@@ -41,6 +41,11 @@ export interface RegressionDiffReport {
   regressionsCount: number;
   fixesCount: number;
   breakingChangesCount: number;
+  matchedScenarioCount: number;
+  unmatchedBaseCount: number;
+  unmatchedTargetCount: number;
+  scopeOverlapPct: number;
+  scopeWarning?: string;
   regressions: RegressionItem[];
   fixes: RegressionItem[];
   contractDrift: ContractDriftItem[];
@@ -58,13 +63,44 @@ export class RegressionAnalyzer {
     targetResults: TestResult[];
     baseEndpoints?: BlueprintEndpoint[];
     targetEndpoints?: BlueprintEndpoint[];
+    scenarios?: Array<{ id: string; name?: string | null }>;
   }): RegressionDiffReport {
-    const { baseRun, baseResults, targetRun, targetResults, baseEndpoints, targetEndpoints } = params;
+    const {
+      baseRun,
+      baseResults,
+      targetRun,
+      targetResults,
+      baseEndpoints,
+      targetEndpoints,
+      scenarios,
+    } = params;
+
+    const scenarioNameMap = new Map<string, string>();
+    if (Array.isArray(scenarios)) {
+      for (const sc of scenarios) {
+        if (sc?.id && sc?.name) scenarioNameMap.set(sc.id, sc.name);
+      }
+    }
 
     const baseMap = new Map<string, TestResult>();
     for (const r of baseResults) {
       baseMap.set(r.scenarioId, r);
     }
+    const targetIds = new Set(targetResults.map((r) => r.scenarioId));
+    const baseIds = new Set(baseResults.map((r) => r.scenarioId));
+    let matchedScenarioCount = 0;
+    for (const id of targetIds) {
+      if (baseIds.has(id)) matchedScenarioCount++;
+    }
+    const unmatchedBaseCount = Math.max(0, baseIds.size - matchedScenarioCount);
+    const unmatchedTargetCount = Math.max(0, targetIds.size - matchedScenarioCount);
+    const unionSize = baseIds.size + targetIds.size - matchedScenarioCount;
+    const scopeOverlapPct =
+      unionSize > 0 ? Math.round((matchedScenarioCount / unionSize) * 100) : 100;
+    const scopeWarning =
+      unionSize > 0 && scopeOverlapPct < 80
+        ? `Runs have only ${scopeOverlapPct}% scenario overlap (${matchedScenarioCount} matched, ${unmatchedBaseCount} only in base, ${unmatchedTargetCount} only in target). Results may reflect different test filters rather than regressions.`
+        : undefined;
 
     const regressions: RegressionItem[] = [];
     const fixes: RegressionItem[] = [];
@@ -80,11 +116,16 @@ export class RegressionAnalyzer {
       const url = req?.url || '-';
 
       if (baseRes) {
+        const resolvedScenarioName =
+          scenarioNameMap.get(targetRes.scenarioId) ||
+          (targetRes as any).scenarioName ||
+          targetRes.scenarioId;
+
         // 1. Detected Regression: Passed in base, failed in target
         if (baseRes.status === 'passed' && targetRes.status === 'failed') {
           regressions.push({
             scenarioId: targetRes.scenarioId,
-            name: targetRes.scenarioId,
+            name: resolvedScenarioName,
             method,
             url,
             baseStatus: baseRes.status,
@@ -99,7 +140,7 @@ export class RegressionAnalyzer {
         if (baseRes.status === 'failed' && targetRes.status === 'passed') {
           fixes.push({
             scenarioId: targetRes.scenarioId,
-            name: targetRes.scenarioId,
+            name: resolvedScenarioName,
             method,
             url,
             baseStatus: baseRes.status,
@@ -200,6 +241,11 @@ export class RegressionAnalyzer {
       regressionsCount: regressions.length,
       fixesCount: fixes.length,
       breakingChangesCount: contractDrift.filter(c => c.severity === 'breaking').length,
+      matchedScenarioCount,
+      unmatchedBaseCount,
+      unmatchedTargetCount,
+      scopeOverlapPct,
+      ...(scopeWarning ? { scopeWarning } : {}),
       regressions,
       fixes,
       contractDrift,

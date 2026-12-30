@@ -34,7 +34,54 @@ import {
   type TestScenario,
   type ValidationRule,
 } from '@qawire/shared';
-import { StackCodeGenerator } from './stack-code-generator.js';
+import { StackCodeGenerator, buildAiCodingPrompt as generateAiCodingPrompt } from './stack-code-generator.js';
+
+const ARABIC_CONTROLLER_NAMES: Record<string, string> = {
+  settings: 'الإعدادات',
+  students: 'الطلاب',
+  student: 'الطالب',
+  academic: 'الشؤون الأكاديمية',
+  users: 'المستخدمين',
+  user: 'المستخدم',
+  finance: 'المالية',
+  workflows: 'سير العمل',
+  workflow: 'سير العمل',
+  attendance: 'الحضور والغياب',
+  exams: 'الاختبارات',
+  exam: 'الاختبار',
+  clinic: 'العيادة',
+  notifications: 'الإشعارات',
+  reports: 'التقارير',
+  auth: 'المصادقة',
+  identity: 'الهوية والمصادقة',
+  dashboard: 'لوحة التحكم',
+  products: 'المنتجات',
+  orders: 'الطلبات',
+  inventory: 'المخزون',
+  employees: 'الموظفين',
+  teachers: 'المعلمين',
+  classes: 'الفصول',
+  subjects: 'المواد',
+  grades: 'الدرجات',
+  schedules: 'الجداول',
+  transport: 'النقل',
+  buses: 'الحافلات',
+  library: 'المكتبة',
+  billing: 'الفوترة',
+  invoices: 'الفواتير',
+  payments: 'المدفوعات',
+  tenants: 'المؤسسات',
+  roles: 'الصلاحيات',
+  audit: 'سجل التدقيق',
+};
+
+function localizeControllerAr(name: string): string {
+  const key = String(name || '').trim().toLowerCase();
+  if (ARABIC_CONTROLLER_NAMES[key]) return ARABIC_CONTROLLER_NAMES[key];
+  const firstWord = key.split(/\s+/)[0];
+  if (ARABIC_CONTROLLER_NAMES[firstWord]) return ARABIC_CONTROLLER_NAMES[firstWord];
+  return name;
+}
 
 export interface FrontendGuideBuildInput {
   project: Project;
@@ -466,6 +513,8 @@ export class FrontendGuideBuilder {
       let sample2xxBody: unknown;
       let passedHappy = 0;
       let failedHappy = 0;
+      let passed2xx = 0;
+      let passedAuthOnly = 0;
       let has5xx = false;
       let blockerReason: string | undefined;
       let blockerScenarioId: string | undefined;
@@ -483,9 +532,13 @@ export class FrontendGuideBuilder {
           }
           if (r.status === 'passed') {
             allowedPersonas.add(persona);
+            passed2xx++;
           }
         } else if (statusCode === 401 || statusCode === 403) {
           forbiddenPersonas.add(persona);
+          if (r.status === 'passed') {
+            passedAuthOnly++;
+          }
         }
 
         if (statusCode >= 400 && !errorSamplesMap.has(statusCode)) {
@@ -535,7 +588,11 @@ export class FrontendGuideBuilder {
           readiness = 'blocked';
         } else if (failedHappy > 0 || (p95Ms !== undefined && p95Ms > sloThresholdMs)) {
           readiness = 'degraded';
-        } else if (passedHappy > 0 || epResults.some((r) => r.status === 'passed')) {
+        } else if (passedHappy > 0 || passed2xx > 0) {
+          readiness = 'verified';
+        } else if (passedAuthOnly > 0) {
+          readiness = 'auth_verified';
+        } else if (epResults.some((r) => r.status === 'passed')) {
           readiness = 'verified';
         } else {
           readiness = 'blocked';
@@ -804,8 +861,14 @@ export class FrontendGuideBuilder {
             step: steps.length + 1,
             title: 'Fetch & Render Initial Data',
             titleAr: 'جلب البيانات وعرضها عند فتح الشاشة',
-            detail: `Call ${firstLoad.method} ${firstLoad.path} on mount and bind ${totalBindings} verified fields.`,
-            detailAr: `استدعِ ${firstLoad.method} ${firstLoad.path} عند فتح الصفحة واربط ${totalBindings} حقل مؤكد في الواجهة.`,
+            detail:
+              totalBindings > 0
+                ? `Call ${firstLoad.method} ${firstLoad.path} on mount and bind ${totalBindings} verified fields.`
+                : `Call ${firstLoad.method} ${firstLoad.path} on mount and bind the returned response payload.`,
+            detailAr:
+              totalBindings > 0
+                ? `استدعِ ${firstLoad.method} ${firstLoad.path} عند فتح الصفحة واربط ${totalBindings} حقل مؤكد في الواجهة.`
+                : `استدعِ ${firstLoad.method} ${firstLoad.path} عند فتح الصفحة واعرض البيانات الراجعة في الواجهة.`,
           });
         }
         if (s.actions.length > 0) {
@@ -867,6 +930,7 @@ export class FrontendGuideBuilder {
         if (statuses.some((s) => s === 'blocked')) return 'blocked';
         if (statuses.some((s) => s === 'degraded')) return 'degraded';
         if (statuses.some((s) => s === 'verified')) return 'verified';
+        if (statuses.some((s) => s === 'auth_verified')) return 'auth_verified';
         return 'untested';
       };
 
@@ -1023,12 +1087,12 @@ export class FrontendGuideBuilder {
           controller: ctrl.name,
           controllerPrecedence: ctrl.precedence.rank,
           title: `${ctrl.name} Management`,
-          titleAr: `إدارة ${ctrl.name}`,
+          titleAr: `إدارة ${localizeControllerAr(ctrl.name)}`,
           routePath: `/${slug}`,
           screenType: 'list',
           uxPattern: 'table',
           description: `Primary list, filter, and CRUD entry screen for ${ctrl.name}.`,
-          descriptionAr: `الشاشة الرئيسية لعرض وبحث وإدارة سجلات ${ctrl.name} مع أزرار الإضافة والتعديل والحذف.`,
+          descriptionAr: `الشاشة الرئيسية لعرض وبحث وإدارة سجلات ${localizeControllerAr(ctrl.name)} مع أزرار الإضافة والتعديل والحذف.`,
           readiness: computeScreenReadiness(listScopeEps),
           allowedPersonas,
           loadEndpoints,
@@ -1297,6 +1361,7 @@ export class FrontendGuideBuilder {
     }
 
     const verifiedEndpoints = Array.from(telemetryMap.values()).filter((t) => t.readiness === 'verified').length;
+    const authVerifiedEndpoints = Array.from(telemetryMap.values()).filter((t) => t.readiness === 'auth_verified').length;
     const degradedEndpoints = Array.from(telemetryMap.values()).filter((t) => t.readiness === 'degraded').length;
     const untestedEndpoints = Array.from(telemetryMap.values()).filter((t) => t.readiness === 'untested').length;
 
@@ -1315,6 +1380,7 @@ export class FrontendGuideBuilder {
         totalScreens: screens.length,
         totalEndpoints: endpoints.length,
         verifiedEndpoints,
+        authVerifiedEndpoints,
         degradedEndpoints,
         blockedEndpoints: blockedEndpoints.length,
         untestedEndpoints,
@@ -1352,42 +1418,6 @@ export class FrontendGuideBuilder {
    * to scaffold the UI directly from verified endpoints and models.
    */
   static buildAiCodingPrompt(guide: FrontendGuide): string {
-    const lines: string[] = [
-      `# Frontend Implementation Blueprint for ${guide.projectName}`,
-      `Base URL: ${guide.baseUrl}`,
-      `Target Stack: ${guide.targetStack} | Auth Type: ${guide.authArchitecture.type}`,
-      `Verified Endpoints: ${guide.summary.verifiedEndpoints}/${guide.summary.totalEndpoints} | Blocked (Do Not Wire): ${guide.summary.blockedEndpoints}`,
-      '',
-      '## Strict Grounding Rules',
-      '- Use ONLY the verified endpoints, paths, JSONPaths, and validation rules listed below.',
-      '- Do NOT wire endpoints marked as BLOCKED; render a disabled placeholder or TODO banner instead.',
-      '- Handle HTTP 401 globally (refresh or redirect to login) and HTTP 403 by hiding role-restricted buttons.',
-      '',
-      '## Screens & Buttons Matrix',
-    ];
-
-    for (const s of guide.screens) {
-      lines.push(`### ${s.title} (${s.routePath}) [${s.uxPattern} | ${s.readiness.toUpperCase()}]`);
-      for (const le of s.loadEndpoints) {
-        lines.push(`- Load: ${le.method} ${le.path} (${le.readiness})`);
-      }
-      for (const act of s.actions) {
-        lines.push(
-          `- Button "${act.label}" -> ${act.method} ${act.path} [intent=${act.intent}, confirm=${act.requiresConfirm}, post=${act.postAction}, status=${act.readiness}]`
-        );
-      }
-      if (s.uxNotes && s.uxNotes.length > 0) {
-        lines.push(`- UX Notes: ${s.uxNotes.join(' | ')}`);
-      }
-    }
-
-    if (guide.blockedEndpoints.length > 0) {
-      lines.push('', '## BLOCKED BACKEND ENDPOINTS (DO NOT WIRE YET)');
-      for (const b of guide.blockedEndpoints) {
-        lines.push(`- ${b.method} ${b.path} (${b.statusCode ?? 'ERR'}): ${b.reason}`);
-      }
-    }
-
-    return lines.join('\n');
+    return generateAiCodingPrompt(guide);
   }
 }

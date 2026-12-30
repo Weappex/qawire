@@ -1,6 +1,6 @@
 export type FrontendTargetStack = 'agnostic' | 'nextjs' | 'flutter' | 'vue';
 export type FrontendGuideLanguage = 'en' | 'ar' | 'bilingual';
-export type EndpointReadiness = 'verified' | 'degraded' | 'blocked' | 'untested';
+export type EndpointReadiness = 'verified' | 'auth_verified' | 'degraded' | 'blocked' | 'untested';
 export type ScreenType =
   | 'auth'
   | 'list'
@@ -272,6 +272,7 @@ export interface FrontendGuide {
     totalScreens: number;
     totalEndpoints: number;
     verifiedEndpoints: number;
+    authVerifiedEndpoints?: number;
     degradedEndpoints: number;
     blockedEndpoints: number;
     untestedEndpoints: number;

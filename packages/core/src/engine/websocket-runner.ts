@@ -94,6 +94,36 @@ export class WebSocketRunner {
     const connectTimeoutMs = Math.min(spec.connectTimeoutMs ?? 10000, 60000);
     const totalTimeoutMs = Math.min(spec.totalTimeoutMs ?? 30000, 120000);
     const isSignalR = spec.framing === 'signalr';
+    const expectedHttpStatusList = Array.isArray(spec.expectedHttpStatus)
+      ? spec.expectedHttpStatus
+      : spec.expectedHttpStatus !== undefined
+        ? [spec.expectedHttpStatus]
+        : null;
+
+    // SignalR access_token helper: append access_token query param from spec.accessToken or Bearer header
+    const authHeaderKey = Object.keys(resolvedHeaders).find((k) => k.toLowerCase() === 'authorization');
+    const explicitToken = spec.accessToken
+      ? String(interpolateProtocolValue(spec.accessToken, variables, capturedState)).trim()
+      : '';
+    const bearerFromHeader =
+      authHeaderKey && /^Bearer\s+/i.test(resolvedHeaders[authHeaderKey] || '')
+        ? resolvedHeaders[authHeaderKey].replace(/^Bearer\s+/i, '').trim()
+        : '';
+    const effectiveToken = explicitToken || (isSignalR ? bearerFromHeader : '');
+    if (effectiveToken) {
+      if (isSignalR && !authHeaderKey) {
+        resolvedHeaders['Authorization'] = `Bearer ${effectiveToken}`;
+      }
+      try {
+        const u = new URL(resolvedUrl);
+        if (!u.searchParams.has('access_token')) {
+          u.searchParams.set('access_token', effectiveToken);
+          resolvedUrl = u.toString();
+        }
+      } catch {
+        // Leave URL unchanged if malformed
+      }
+    }
 
     let ws: WebSocket | null = null;
     const getSocket = (): WebSocket | null => ws;
@@ -142,10 +172,94 @@ export class WebSocketRunner {
       else signal.addEventListener('abort', onExternalAbort, { once: true });
     }
 
+    let handshakeRejectedAsExpected = false;
+    let httpStatusCode: number | undefined;
+
     try {
       totalTimer = setTimeout(() => {
         totalAbort.abort(new Error(`WebSocket test exceeded total timeout of ${totalTimeoutMs}ms`));
       }, totalTimeoutMs);
+
+      // Optional SignalR HTTP negotiate handshake before WebSocket upgrade
+      if (isSignalR && spec.signalrNegotiate) {
+        const negUrlObj = new URL(resolvedUrl);
+        negUrlObj.protocol = negUrlObj.protocol === 'wss:' ? 'https:' : 'http:';
+        negUrlObj.pathname = `${negUrlObj.pathname.replace(/\/+$/, '')}/negotiate`;
+        if (!negUrlObj.searchParams.has('negotiateVersion')) {
+          negUrlObj.searchParams.set('negotiateVersion', '1');
+        }
+        const negAbort = new AbortController();
+        const negTimer = setTimeout(() => negAbort.abort(), connectTimeoutMs);
+        let negRes: Response;
+        try {
+          negRes = await fetch(negUrlObj.toString(), {
+            method: 'POST',
+            headers: resolvedHeaders,
+            signal: negAbort.signal,
+          });
+        } finally {
+          clearTimeout(negTimer);
+        }
+        httpStatusCode = negRes.status;
+
+        if (!negRes.ok) {
+          if (expectedHttpStatusList && expectedHttpStatusList.includes(negRes.status)) {
+            assertionsPassed++;
+            pushEvent({
+              direction: 'system',
+              stepIndex: -1,
+              action: 'negotiate_rejected_as_expected',
+              byteSize: 0,
+              payloadPreview: { statusCode: negRes.status, expected: expectedHttpStatusList },
+              passed: true,
+            });
+            return {
+              status: 'passed',
+              url: resolvedUrl,
+              handshakeMs: Date.now() - startMs,
+              durationMs: Date.now() - startMs,
+              connected: false,
+              httpStatusCode: negRes.status,
+              framesSent: 0,
+              framesReceived: 0,
+              assertionsPassed,
+              assertionsFailed: 0,
+              capturedState,
+              events,
+            };
+          }
+          throw new Error(`SignalR negotiate failed with HTTP ${negRes.status}`);
+        }
+
+        const negJson: any = await negRes.json().catch(() => null);
+        if (negJson?.url) {
+          const redirectUrl = new URL(String(negJson.url));
+          if (redirectUrl.protocol === 'https:') redirectUrl.protocol = 'wss:';
+          else if (redirectUrl.protocol === 'http:') redirectUrl.protocol = 'ws:';
+          resolvedUrl = redirectUrl.toString();
+        }
+        if (negJson?.accessToken) {
+          const u = new URL(resolvedUrl);
+          u.searchParams.set('access_token', String(negJson.accessToken));
+          resolvedUrl = u.toString();
+          resolvedHeaders['Authorization'] = `Bearer ${negJson.accessToken}`;
+        }
+        const connToken = negJson?.connectionToken || negJson?.connectionId;
+        if (connToken) {
+          const u = new URL(resolvedUrl);
+          u.searchParams.set('id', String(connToken));
+          resolvedUrl = u.toString();
+          capturedState.SIGNALR_CONNECTION_ID = String(connToken);
+        }
+        pushEvent({
+          direction: 'system',
+          stepIndex: -1,
+          action: 'negotiated',
+          byteSize: 0,
+          payloadPreview: { statusCode: negRes.status, connectionId: connToken || null },
+          passed: true,
+        });
+      }
 
       await new Promise<void>((resolve, reject) => {
         if (totalAbort.signal.aborted) {
@@ -169,11 +283,58 @@ export class WebSocketRunner {
         };
         totalAbort.signal.addEventListener('abort', onAbortDuringConnect, { once: true });
 
+        ws.once('unexpected-response', (_req, res) => {
+          clearTimeout(connectTimer);
+          totalAbort.signal.removeEventListener('abort', onAbortDuringConnect);
+          const status = res.statusCode ?? 0;
+          httpStatusCode = status;
+          res.resume();
+
+          if (expectedHttpStatusList && expectedHttpStatusList.includes(status)) {
+            handshakeRejectedAsExpected = true;
+            handshakeMs = Date.now() - startMs;
+            assertionsPassed++;
+            pushEvent({
+              direction: 'system',
+              stepIndex: -1,
+              action: 'handshake_rejected_as_expected',
+              byteSize: 0,
+              payloadPreview: { statusCode: status, expected: expectedHttpStatusList },
+              passed: true,
+            });
+            resolve();
+            return;
+          }
+
+          reject(
+            new Error(
+              expectedHttpStatusList
+                ? `Expected HTTP handshake status [${expectedHttpStatusList.join(', ')}] but received HTTP ${status}`
+                : `Unexpected server response: ${status}`
+            )
+          );
+        });
+
         ws.once('open', () => {
           clearTimeout(connectTimer);
           totalAbort.signal.removeEventListener('abort', onAbortDuringConnect);
           connected = true;
+          httpStatusCode = 101;
           handshakeMs = Date.now() - startMs;
+          if (expectedHttpStatusList && !expectedHttpStatusList.includes(101)) {
+            assertionsFailed++;
+            pushEvent({
+              direction: 'system',
+              stepIndex: -1,
+              action: 'unexpected_connect',
+              byteSize: 0,
+              payloadPreview: { statusCode: 101, expected: expectedHttpStatusList },
+              passed: false,
+              error: `Expected HTTP handshake status [${expectedHttpStatusList.join(', ')}] but WebSocket connected (101)`,
+            });
+            resolve();
+            return;
+          }
           pushEvent({
             direction: 'system',
             stepIndex: -1,
@@ -241,9 +402,26 @@ export class WebSocketRunner {
         });
       });
 
+      if (handshakeRejectedAsExpected) {
+        return {
+          status: 'passed',
+          url: resolvedUrl,
+          handshakeMs,
+          durationMs: Date.now() - startMs,
+          connected: false,
+          httpStatusCode,
+          framesSent: 0,
+          framesReceived: 0,
+          assertionsPassed,
+          assertionsFailed: 0,
+          capturedState,
+          events,
+        };
+      }
+
       let lastSentPayload: any = undefined;
 
-      for (let i = 0; i < spec.steps.length; i++) {
+      for (let i = 0; i < (expectedHttpStatusList && !expectedHttpStatusList.includes(101) ? 0 : spec.steps.length); i++) {
         if (totalAbort.signal.aborted) {
           throw totalAbort.signal.reason || new Error('WebSocket execution aborted');
         }
@@ -413,6 +591,7 @@ export class WebSocketRunner {
         handshakeMs,
         durationMs: Date.now() - startMs,
         connected,
+        ...(httpStatusCode !== undefined ? { httpStatusCode } : {}),
         closeCode,
         closeReason,
         framesSent,
@@ -438,6 +617,7 @@ export class WebSocketRunner {
         handshakeMs,
         durationMs: Date.now() - startMs,
         connected,
+        ...(httpStatusCode !== undefined ? { httpStatusCode } : {}),
         closeCode,
         closeReason,
         framesSent,

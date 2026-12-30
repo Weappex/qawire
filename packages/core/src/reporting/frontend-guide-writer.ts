@@ -15,6 +15,7 @@ function escapeHtml(str: string): string {
 function readinessBadgeHtml(readiness: string): string {
   const map: Record<string, { bg: string; label: string }> = {
     verified: { bg: 'badge-pass', label: 'VERIFIED' },
+    auth_verified: { bg: 'badge-muted', label: 'AUTH VERIFIED' },
     degraded: { bg: 'badge-warn', label: 'DEGRADED' },
     blocked: { bg: 'badge-fail', label: 'BLOCKED' },
     untested: { bg: 'badge-muted', label: 'UNTESTED' },
@@ -42,7 +43,10 @@ export class FrontendGuideWriter {
       '| Metric | Value |',
       '| :--- | :---: |',
       `| Total Screens | ${guide.summary.totalScreens} |`,
-      `| Verified Endpoints | ${guide.summary.verifiedEndpoints} / ${guide.summary.totalEndpoints} |`,
+      `| Verified Endpoints (2xx) | ${guide.summary.verifiedEndpoints} / ${guide.summary.totalEndpoints} |`,
+      ...(guide.summary.authVerifiedEndpoints
+        ? [`| Auth-Only Verified (401/403) | ${guide.summary.authVerifiedEndpoints} |`]
+        : []),
       `| Degraded / Slow Endpoints | ${guide.summary.degradedEndpoints} |`,
       `| Blocked Backend APIs | ${guide.summary.blockedEndpoints} |`,
       `| Action Buttons | ${guide.summary.totalActions} |`,
@@ -64,8 +68,9 @@ export class FrontendGuideWriter {
       }
     }
 
+    let sectionNum = 3;
     if (guide.blockedEndpoints.length > 0) {
-      lines.push('', '## 3. Blocked Backend APIs (Do Not Wire Yet)');
+      lines.push('', `## ${sectionNum++}. Blocked Backend APIs (Do Not Wire Yet)`);
       lines.push('| Method | Path | Controller | Status | Reason |');
       lines.push('| :--- | :--- | :--- | :---: | :--- |');
       for (const b of guide.blockedEndpoints) {
@@ -73,7 +78,7 @@ export class FrontendGuideWriter {
       }
     }
 
-    lines.push('', '## 4. Screens & UI Blueprints');
+    lines.push('', `## ${sectionNum++}. Screens & UI Blueprints`);
     for (const screen of guide.screens) {
       lines.push(
         '',
@@ -151,13 +156,13 @@ export class FrontendGuideWriter {
     }
 
     if (guide.userFlows.length > 0) {
-      lines.push('', '## 5. User Flows');
+      lines.push('', `## ${sectionNum++}. User Flows`);
       for (const flow of guide.userFlows) {
         lines.push('', `### ${flow.name}`, '```mermaid', flow.mermaidDiagram, '```');
       }
     }
 
-    lines.push('', '## 6. Copyable AI Coding Agent Prompt', '```markdown', guide.aiCodingPrompt, '```');
+    lines.push('', `## ${sectionNum++}. Copyable AI Coding Agent Prompt`, '```markdown', guide.aiCodingPrompt, '```');
     return lines.join('\n');
   }
 

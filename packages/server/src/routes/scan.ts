@@ -10,9 +10,14 @@ import { assertSafeTargetUrl, assertSafeWorkspacePath, SecurityGuardError } from
 export const scanRoutes: FastifyPluginAsync = async (app) => {
   const ingestionManager = new IngestionManager();
 
-  // POST /api/projects/:id/scan — Ingest and discover endpoints (+ auto-discover gRPC & WS/SignalR protocols)
-  app.post<{ Params: { id: string } }>('/api/projects/:id/scan', async (req, reply) => {
+  // POST /api/projects/:id/scan — Ingest and discover endpoints (+ Hybrid Scan: OpenAPI + codebasePath)
+  app.post<{ Params: { id: string }; Body?: { pruneStale?: boolean; codebasePath?: string } }>('/api/projects/:id/scan', async (req, reply) => {
     const { id } = req.params;
+    const pruneStale = Boolean((req.body as any)?.pruneStale);
+    const reqCodebasePath =
+      typeof (req.body as any)?.codebasePath === 'string' && (req.body as any).codebasePath.trim()
+        ? (req.body as any).codebasePath.trim()
+        : undefined;
     const project = await db.query.projects.findFirst({
       where: eq(projects.id, id),
     });
@@ -21,12 +26,31 @@ export const scanRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(404).send({ success: false, error: 'Project not found' });
     }
 
-    if (project.sourceType === 'code' && project.sourceValue) {
-      assertSafeWorkspacePath(project.sourceValue);
-    } else if (project.sourceValue && /^https?:/i.test(project.sourceValue)) {
+    const existingConfig = (project.config as Record<string, any>) || {};
+    const effectiveCodebasePath =
+      reqCodebasePath ||
+      (typeof existingConfig.codebasePath === 'string' && existingConfig.codebasePath.trim()
+        ? existingConfig.codebasePath.trim()
+        : undefined) ||
+      (project.sourceType === 'code' ? project.sourceValue || undefined : undefined);
+
+    if (effectiveCodebasePath) {
+      assertSafeWorkspacePath(effectiveCodebasePath);
+    }
+    if (project.sourceType !== 'code' && project.sourceValue && /^https?:/i.test(project.sourceValue)) {
       assertSafeTargetUrl(project.sourceValue);
     }
     assertSafeTargetUrl(project.baseUrl);
+
+    if (reqCodebasePath && reqCodebasePath !== existingConfig.codebasePath) {
+      await db
+        .update(projects)
+        .set({
+          config: { ...existingConfig, codebasePath: reqCodebasePath },
+          updatedAt: new Date().toISOString(),
+        })
+        .where(eq(projects.id, id));
+    }
 
     try {
       const blueprint = await ingestionManager.ingest({
@@ -36,18 +60,19 @@ export const scanRoutes: FastifyPluginAsync = async (app) => {
         baseUrl: project.baseUrl,
       });
 
-      const stats = await upsertScannedBlueprint(id, blueprint);
+      const stats = await upsertScannedBlueprint(id, blueprint, { pruneStale });
 
-      // Best-effort protocol discovery (bounded by 3.5s so REST scans never block)
+      // Best-effort protocol discovery (bounded timeout; larger when scanning hybrid codebasePath)
       let protocolsSummary: { grpcServices: number; wsHubs: number } | undefined;
+      const protoTimeoutMs = effectiveCodebasePath ? 8000 : 3500;
       try {
         const disc = await Promise.race([
           protocolService.discoverProtocols(id, {
-            codebasePath: project.sourceType === 'code' ? project.sourceValue || undefined : undefined,
+            codebasePath: effectiveCodebasePath,
             probeGrpcReflection: true,
             insecureSkipVerify: true,
           }),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), protoTimeoutMs)),
         ]);
         if (disc) {
           protocolsSummary = {
@@ -59,17 +84,23 @@ export const scanRoutes: FastifyPluginAsync = async (app) => {
         // Non-blocking best-effort protocol discovery
       }
 
+      const hybridMode = Boolean(effectiveCodebasePath && project.sourceType !== 'code');
+
       return reply.send({
         success: true,
         data: {
           projectId: id,
+          hybridMode,
+          ...(effectiveCodebasePath ? { codebasePath: effectiveCodebasePath } : {}),
           endpointsFound: blueprint.endpoints.length,
           endpointsSaved: stats.endpointsSaved,
           newEndpoints: stats.newEndpoints,
           updatedEndpoints: stats.updatedEndpoints,
+          prunedEndpoints: stats.prunedEndpoints,
           fieldsDiscovered: stats.fieldsDiscovered,
           snapshotId: stats.snapshotId,
           drift: stats.drift,
+          payloadDrift: stats.payloadDrift,
           ...(protocolsSummary ? { protocols: protocolsSummary } : {}),
         },
       });

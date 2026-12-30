@@ -105,26 +105,325 @@ function extractSwaggerTag(block: string): string | null {
   return strMatch ? strMatch[1] : null;
 }
 
+function extractBalancedBlock(source: string, openBraceIdx: number): string {
+  let depth = 0;
+  let inString: '"' | "'" | null = null;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = openBraceIdx; i < source.length; i++) {
+    const ch = source[i];
+    const next = source[i + 1];
+
+    if (inLineComment) {
+      if (ch === '\n') inLineComment = false;
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        i++;
+      }
+      continue;
+    }
+    if (inString) {
+      if (ch === '\\') {
+        i++;
+      } else if (ch === inString) {
+        inString = null;
+      }
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      inLineComment = true;
+      i++;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inString = ch;
+      continue;
+    }
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return source.slice(openBraceIdx + 1, i);
+      }
+    }
+  }
+  return source.slice(openBraceIdx + 1);
+}
+
+function findMatchingParen(source: string, openParenIdx: number): number {
+  let depth = 0;
+  let inString: '"' | "'" | null = null;
+  for (let i = openParenIdx; i < source.length; i++) {
+    const ch = source[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === inString) inString = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inString = ch;
+      continue;
+    }
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function splitTopLevelCommas(raw: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of raw) {
+    if (ch === '<' || ch === '(' || ch === '[') depth++;
+    else if (ch === '>' || ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      if (cur.trim()) parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+function parseDataAnnotationValidations(attrBlock: string): {
+  required?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  pattern?: string;
+  format?: BlueprintField['format'];
+  validations: Array<{ type: string; rule: string; value?: any }>;
+} {
+  const validations: Array<{ type: string; rule: string; value?: any }> = [];
+  let required = false;
+  let minLength: number | undefined;
+  let maxLength: number | undefined;
+  let minimum: number | undefined;
+  let maximum: number | undefined;
+  let pattern: string | undefined;
+  let format: BlueprintField['format'];
+
+  if (/\[Required\b/.test(attrBlock)) {
+    required = true;
+    validations.push({ type: 'required', rule: 'required' });
+  }
+  const maxLenMatch = attrBlock.match(/\[MaxLength\s*\(\s*(\d+)/);
+  if (maxLenMatch) {
+    maxLength = Number(maxLenMatch[1]);
+    validations.push({ type: 'maxLength', rule: 'maxLength', value: maxLength });
+  }
+  const minLenMatch = attrBlock.match(/\[MinLength\s*\(\s*(\d+)/);
+  if (minLenMatch) {
+    minLength = Number(minLenMatch[1]);
+    validations.push({ type: 'minLength', rule: 'minLength', value: minLength });
+  }
+  const strLenMatch = attrBlock.match(/\[StringLength\s*\(\s*(\d+)([^\]]*)\]/);
+  if (strLenMatch) {
+    maxLength = Number(strLenMatch[1]);
+    validations.push({ type: 'maxLength', rule: 'maxLength', value: maxLength });
+    const innerMin = strLenMatch[2].match(/MinimumLength\s*=\s*(\d+)/);
+    if (innerMin) {
+      minLength = Number(innerMin[1]);
+      validations.push({ type: 'minLength', rule: 'minLength', value: minLength });
+    }
+  }
+  const rangeMatch = attrBlock.match(/\[Range\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (rangeMatch) {
+    minimum = Number(rangeMatch[1]);
+    maximum = Number(rangeMatch[2]);
+    validations.push({ type: 'min', rule: 'min', value: minimum });
+    validations.push({ type: 'max', rule: 'max', value: maximum });
+  }
+  const regexMatch = attrBlock.match(/\[RegularExpression\s*\(\s*@?"([^"]+)"/);
+  if (regexMatch) {
+    pattern = regexMatch[1];
+    validations.push({ type: 'pattern', rule: 'pattern', value: pattern });
+  }
+  if (/\[EmailAddress\b/.test(attrBlock)) {
+    format = 'email';
+    validations.push({ type: 'format', rule: 'email' });
+  } else if (/\[Url\b/.test(attrBlock)) {
+    format = 'uri';
+    validations.push({ type: 'format', rule: 'uri' });
+  } else if (/\[Phone\b/.test(attrBlock)) {
+    validations.push({ type: 'format', rule: 'phone' });
+  }
+
+  return {
+    required: required || undefined,
+    minLength,
+    maxLength,
+    minimum,
+    maximum,
+    pattern,
+    format,
+    validations,
+  };
+}
+
+function parseAutoPropertiesFromBody(classBody: string): BlueprintField[] {
+  const fields: BlueprintField[] = [];
+  const seen = new Set<string>();
+  const propRegex =
+    /((?:\[[^\]]+\]\s*)*)public\s+(?:required\s+|virtual\s+|override\s+|new\s+)?([\w<>?.\[\]]+)\s+(\w+)\s*\{\s*get\s*;/g;
+  let pm: RegExpExecArray | null;
+  while ((pm = propRegex.exec(classBody)) !== null) {
+    const attrBlock = pm[1] || '';
+    const rawType = pm[2];
+    const rawName = pm[3];
+    if (seen.has(rawName.toLowerCase())) continue;
+    seen.add(rawName.toLowerCase());
+
+    const isNullable = rawType.endsWith('?');
+    const mapped = mapCSharpType(rawType);
+    const fieldName = toCamelCase(rawName);
+    const ann = parseDataAnnotationValidations(attrBlock);
+    const hasRequiredKeyword = /\brequired\s+/.test(pm[0]);
+    const required = Boolean(ann.required || hasRequiredKeyword || !isNullable);
+    const format: BlueprintField['format'] =
+      ann.format ||
+      mapped.format ||
+      (/email/i.test(fieldName) ? 'email' : /url|uri/i.test(fieldName) ? 'uri' : undefined);
+    const validations = [...ann.validations];
+    if (required && !validations.some((v) => v.type === 'required')) {
+      validations.unshift({ type: 'required', rule: 'required' });
+    }
+
+    fields.push({
+      name: fieldName,
+      location: 'body',
+      type: mapped.type,
+      format,
+      required,
+      isRequired: required,
+      ...(ann.minLength !== undefined ? { minLength: ann.minLength } : {}),
+      ...(ann.maxLength !== undefined ? { maxLength: ann.maxLength } : {}),
+      ...(ann.minimum !== undefined ? { minimum: ann.minimum } : {}),
+      ...(ann.maximum !== undefined ? { maximum: ann.maximum } : {}),
+      ...(ann.pattern !== undefined ? { pattern: ann.pattern } : {}),
+      validations,
+    });
+  }
+  return fields;
+}
+
+function normalizeSimpleTypeName(raw: string): string {
+  const clean = raw.replace(/\?$/, '').replace(/<[^>]*>/g, '').trim();
+  return clean.includes('.') ? clean.split('.').pop()! : clean;
+}
+
+function buildSchemaFromDtoFields(fields: BlueprintField[]): Record<string, any> {
+  const properties: Record<string, any> = {};
+  const required: string[] = [];
+  for (const f of fields) {
+    properties[f.name] = {
+      type: f.type,
+      ...(f.format ? { format: f.format } : {}),
+    };
+    if (f.required || f.isRequired) required.push(f.name);
+  }
+  return {
+    type: 'object',
+    properties,
+    ...(required.length > 0 ? { required } : {}),
+  };
+}
+
+function isPrimitiveOrFrameworkType(rawType: string): boolean {
+  const clean = normalizeSimpleTypeName(rawType).toLowerCase();
+  return [
+    'string',
+    'int',
+    'int32',
+    'int64',
+    'long',
+    'short',
+    'byte',
+    'bool',
+    'boolean',
+    'decimal',
+    'double',
+    'float',
+    'guid',
+    'datetime',
+    'datetimeoffset',
+    'dateonly',
+    'timeonly',
+    'timespan',
+    'object',
+    'cancellationtoken',
+    'httpcontext',
+    'httprequest',
+    'httpresponse',
+    'iformfile',
+    'claimsprincipal',
+    'imediator',
+    'isender',
+  ].includes(clean);
+}
+
 /**
- * Index C# records and DTO/Command classes across the project so [FromBody] parameters
- * yield rich typed request fields even when Swagger/OpenAPI is unavailable.
+ * Index C# records, structs, and DTO/Command/Response classes across the project
+ * with transitive base-class inheritance and DataAnnotations support.
  */
 function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
-  const dtoMap = new Map<string, BlueprintField[]>();
+  const rawDtos = new Map<string, { baseType?: string; fields: BlueprintField[] }>();
+
+  const registerRaw = (name: string, baseType: string | undefined, fields: BlueprintField[]) => {
+    if (!name) return;
+    const prev = rawDtos.get(name);
+    if (!prev) {
+      rawDtos.set(name, { baseType, fields });
+      return;
+    }
+    const byName = new Map<string, BlueprintField>();
+    for (const f of prev.fields) byName.set(f.name.toLowerCase(), f);
+    for (const f of fields) byName.set(f.name.toLowerCase(), f);
+    rawDtos.set(name, {
+      baseType: prev.baseType || baseType,
+      fields: Array.from(byName.values()),
+    });
+  };
 
   for (const src of sources) {
-    // 1. Positional records: public record FooCommand(string Name, int Age = 10, Guid? ParentId = null)
-    const recordRegex = /public\s+(?:sealed\s+)?record\s+(\w+)\s*\(([^)]{1,2000})\)/g;
+    // 1. Positional records (with optional inheritance and optional { ... } body properties)
+    const recordRegex =
+      /(?:public|internal)\s+(?:sealed\s+|abstract\s+|partial\s+)*record(?:\s+(?:class|struct))?\s+(\w+)(?:\s*<[^>]*>)?\s*\(/g;
     let rm: RegExpExecArray | null;
     while ((rm = recordRegex.exec(src)) !== null) {
       const typeName = rm[1];
-      if (dtoMap.has(typeName)) continue;
-      const paramsRaw = rm[2];
+      const openParen = rm.index + rm[0].length - 1;
+      const closeParen = findMatchingParen(src, openParen);
+      if (closeParen < 0) continue;
+      const paramsRaw = src.slice(openParen + 1, closeParen);
+
+      const afterParen = src.slice(closeParen + 1, Math.min(src.length, closeParen + 300));
+      const baseMatch = afterParen.match(/^\s*:\s*([A-Za-z0-9_.<>]+)/);
+      const baseType = baseMatch ? normalizeSimpleTypeName(baseMatch[1]) : undefined;
+
       const fields: BlueprintField[] = [];
-      const parts = paramsRaw.split(',');
-      for (const part of parts) {
+      for (const part of splitTopLevelCommas(paramsRaw)) {
+        const attrBlock = part.match(/^((?:\[[^\]]+\]\s*)+)/)?.[1] || '';
         const cleaned = part.replace(/\[[^\]]+\]/g, '').trim();
-        const pm = cleaned.match(/^([\w<>?.\[\]]+)\s+(\w+)(?:\s*=\s*([^,]+))?$/);
+        const pm = cleaned.match(/^([\w<>?.\[\]]+)\s+(\w+)(?:\s*=\s*([\s\S]+))?$/);
         if (!pm) continue;
         const rawType = pm[1];
         const rawName = pm[2];
@@ -132,10 +431,16 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
         const isNullable = rawType.endsWith('?');
         const mapped = mapCSharpType(rawType);
         const fieldName = toCamelCase(rawName);
+        const ann = parseDataAnnotationValidations(attrBlock);
+        const required = Boolean(ann.required || (!isNullable && !hasDefault));
         const format: BlueprintField['format'] =
+          ann.format ||
           mapped.format ||
           (/email/i.test(fieldName) ? 'email' : /url|uri/i.test(fieldName) ? 'uri' : undefined);
-        const required = !isNullable && !hasDefault;
+        const validations = [...ann.validations];
+        if (required && !validations.some((v) => v.type === 'required')) {
+          validations.unshift({ type: 'required', rule: 'required' });
+        }
         fields.push({
           name: fieldName,
           location: 'body',
@@ -143,66 +448,75 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
           format,
           required,
           isRequired: required,
-          validations: required ? [{ type: 'required', rule: 'required' }] : [],
+          ...(ann.minLength !== undefined ? { minLength: ann.minLength } : {}),
+          ...(ann.maxLength !== undefined ? { maxLength: ann.maxLength } : {}),
+          ...(ann.minimum !== undefined ? { minimum: ann.minimum } : {}),
+          ...(ann.maximum !== undefined ? { maximum: ann.maximum } : {}),
+          ...(ann.pattern !== undefined ? { pattern: ann.pattern } : {}),
+          validations,
         });
       }
-      if (fields.length > 0) {
-        dtoMap.set(typeName, fields);
+
+      // Also parse optional body properties inside `{ ... }`
+      const braceMatch = afterParen.match(/^[^{;]*\{/);
+      if (braceMatch) {
+        const openBraceIdx = closeParen + 1 + braceMatch[0].length - 1;
+        const body = extractBalancedBlock(src, openBraceIdx);
+        fields.push(...parseAutoPropertiesFromBody(body));
+      }
+
+      if (fields.length > 0 || baseType) {
+        registerRaw(typeName, baseType, fields);
       }
     }
 
-    // 2. Class DTOs & Vertical Slice Commands/Queries with auto-properties
+    // 2. Non-positional records, structs, and classes (all public/internal DTO-capable types)
     const classRegex =
-      /public\s+(?:sealed\s+|partial\s+)?class\s+(\w+)\b([^{]{0,200})\{/g;
+      /(?:public|internal)\s+(?:sealed\s+|abstract\s+|partial\s+)*(?:class|struct|record(?:\s+(?:class|struct))?)\s+(\w+)(?:\s*<[^>]*>)?\s*(?::\s*([^{;]+))?\{/g;
     let cm: RegExpExecArray | null;
     while ((cm = classRegex.exec(src)) !== null) {
       const typeName = cm[1];
-      const inheritance = cm[2] || '';
-      const isDtoLike =
-        /(?:Request|Command|Query|Dto|Input|Model|Payload)$/.test(typeName) ||
-        /\b(?:IRequest|ICommand|IQuery|ICreate|IUpdate|IDelete|IPageRequest)\b/.test(inheritance);
-      if (!isDtoLike || dtoMap.has(typeName)) continue;
-
-      const bodyStart = cm.index + cm[0].length;
-      const bodyEnd = src.indexOf('\n    }', bodyStart);
-      const fallbackEnd = src.indexOf('\n}', bodyStart);
-      const endPos =
-        bodyEnd > bodyStart && (fallbackEnd < 0 || bodyEnd < fallbackEnd)
-          ? bodyEnd
-          : fallbackEnd > bodyStart
-            ? fallbackEnd
-            : Math.min(src.length, bodyStart + 3000);
-      const classBody = src.slice(bodyStart, endPos);
-      const propRegex = /public\s+(?:required\s+|virtual\s+)?([\w<>?.\[\]]+)\s+(\w+)\s*\{\s*get;/g;
-      const fields: BlueprintField[] = [];
-      let pm: RegExpExecArray | null;
-      while ((pm = propRegex.exec(classBody)) !== null) {
-        const rawType = pm[1];
-        const rawName = pm[2];
-        const isNullable = rawType.endsWith('?');
-        const mapped = mapCSharpType(rawType);
-        const fieldName = toCamelCase(rawName);
-        const format: BlueprintField['format'] =
-          mapped.format ||
-          (/email/i.test(fieldName) ? 'email' : /url|uri/i.test(fieldName) ? 'uri' : undefined);
-        const required = !isNullable;
-        fields.push({
-          name: fieldName,
-          location: 'body',
-          type: mapped.type,
-          format,
-          required,
-          isRequired: required,
-          validations: required ? [{ type: 'required', rule: 'required' }] : [],
-        });
+      if (/(?:Controller|Hub|Service|Repository|Handler|Validator|Middleware|DbContext|Program|Startup)$/.test(typeName)) {
+        continue;
       }
-      if (fields.length > 0) {
-        dtoMap.set(typeName, fields);
+      const inheritance = (cm[2] || '').replace(/\bwhere\b[\s\S]*$/i, '').trim();
+      const firstBase = inheritance ? splitTopLevelCommas(inheritance)[0] : undefined;
+      const baseType =
+        firstBase && !/^I[A-Z]/.test(normalizeSimpleTypeName(firstBase))
+          ? normalizeSimpleTypeName(firstBase)
+          : undefined;
+      const openIdx = cm.index + cm[0].length - 1;
+      const classBody = extractBalancedBlock(src, openIdx);
+      const fields = parseAutoPropertiesFromBody(classBody);
+      if (fields.length > 0 || baseType) {
+        registerRaw(typeName, baseType, fields);
       }
     }
   }
 
-  return dtoMap;
+  // 3. Resolve transitive inheritance (cycle-safe; child overrides same-named parent field)
+  const resolved = new Map<string, BlueprintField[]>();
+  const resolveDto = (typeName: string, visited = new Set<string>()): BlueprintField[] => {
+    if (resolved.has(typeName)) return resolved.get(typeName)!;
+    if (visited.has(typeName)) return [];
+    const entry = rawDtos.get(typeName);
+    if (!entry) return [];
+    visited.add(typeName);
+
+    const parentFields = entry.baseType ? resolveDto(entry.baseType, visited) : [];
+    const byName = new Map<string, BlueprintField>();
+    for (const pf of parentFields) byName.set(pf.name.toLowerCase(), { ...pf });
+    for (const cf of entry.fields) byName.set(cf.name.toLowerCase(), { ...cf });
+    const finalFields = Array.from(byName.values());
+    resolved.set(typeName, finalFields);
+    return finalFields;
+  };
+
+  for (const name of rawDtos.keys()) {
+    const f = resolveDto(name);
+    if (f.length > 0) resolved.set(name, f);
+  }
+  return resolved;
 }
 
 export class AspNetAnalyzer implements CodeAnalyzer {
@@ -337,35 +651,115 @@ export class AspNetAnalyzer implements CodeAnalyzer {
           const actionTag = extractSwaggerTag(attrBlock) || classTag || cls.name;
 
           const fields = extractPathParamFields(fullPath);
+          const pathParamNames = new Set(fields.map((f) => f.name.toLowerCase()));
+          const expectedResponses: Array<{ statusCode: number; description: string }> = [];
+          let responseSchema: Record<string, any> | undefined;
 
-          // Extract [FromQuery] and [FromBody] parameters from the method signature
+          // Parse [ProducesResponseType(typeof(T), 200)] and [ProducesResponseType<T>(200)]
+          const producesGenericRe = /\[ProducesResponseType<\s*([\w.<>?]+)\s*>\s*\(\s*(?:StatusCodes\.Status(\d+)|(\d{3}))/g;
+          let prm: RegExpExecArray | null;
+          while ((prm = producesGenericRe.exec(attrBlock)) !== null) {
+            const status = Number(prm[2] || prm[3]) || 200;
+            const respType = normalizeSimpleTypeName(prm[1]);
+            expectedResponses.push({ statusCode: status, description: respType });
+            if (status >= 200 && status < 300 && !responseSchema && dtoMap.has(respType)) {
+              responseSchema = buildSchemaFromDtoFields(dtoMap.get(respType)!);
+            }
+          }
+          const producesTypeofRe =
+            /\[ProducesResponseType\s*\(\s*typeof\s*\(\s*([\w.<>?]+)\s*\)\s*(?:,\s*(?:StatusCodes\.Status(\d+)|(\d{3})))?/g;
+          while ((prm = producesTypeofRe.exec(attrBlock)) !== null) {
+            const status = Number(prm[2] || prm[3]) || 200;
+            const respType = normalizeSimpleTypeName(prm[1]);
+            if (!expectedResponses.some((r) => r.statusCode === status)) {
+              expectedResponses.push({ statusCode: status, description: respType });
+            }
+            if (status >= 200 && status < 300 && !responseSchema && dtoMap.has(respType)) {
+              responseSchema = buildSchemaFromDtoFields(dtoMap.get(respType)!);
+            }
+          }
+          if (!responseSchema) {
+            const returnTypeMatch = attrBlock.match(/ActionResult<\s*([\w.<>?]+)\s*>/);
+            if (returnTypeMatch) {
+              const respType = normalizeSimpleTypeName(returnTypeMatch[1]);
+              if (dtoMap.has(respType)) {
+                responseSchema = buildSchemaFromDtoFields(dtoMap.get(respType)!);
+              }
+            }
+          }
+          if (expectedResponses.length === 0) {
+            expectedResponses.push({ statusCode: method === 'POST' ? 201 : 200, description: 'Success' });
+          }
+
+          // Extract [FromQuery], [FromBody], implicit body DTOs, and scalar query params using balanced parens
           if (nextSigIdx >= 0) {
-            const sigEndIdx = classBody.indexOf(')', nextSigIdx);
+            const sigEndIdx = findMatchingParen(classBody, nextSigIdx);
             if (sigEndIdx > nextSigIdx) {
               const sig = classBody.slice(nextSigIdx + 1, sigEndIdx);
-              const queryRegex = /\[FromQuery(?:\([^)]*\))?\]\s*([\w<>?]+)\s+(\w+)/g;
-              let qm: RegExpExecArray | null;
-              while ((qm = queryRegex.exec(sig)) !== null) {
-                const isOptional = qm[1].endsWith('?') || new RegExp(`${qm[2]}\\s*=`).test(sig);
-                const mapped = mapCSharpType(qm[1]);
-                fields.push({
-                  name: qm[2],
-                  location: 'query',
-                  type: mapped.type,
-                  format: mapped.format,
-                  required: !isOptional,
-                  isRequired: !isOptional,
-                  validations: isOptional ? [] : [{ type: 'required', rule: 'required' }],
-                });
-              }
+              const existingFieldNames = new Set(fields.map((f) => f.name.toLowerCase()));
+              const isWriteMethod = method === 'POST' || method === 'PUT' || method === 'PATCH';
 
-              const bodyMatch = sig.match(/\[FromBody(?:\([^)]*\))?\]\s*([\w.]+)\s+\w+/);
-              if (bodyMatch) {
-                const dtoTypeName = bodyMatch[1].split('.').pop()!;
-                const dtoFields = dtoMap.get(dtoTypeName);
-                if (dtoFields) {
-                  for (const df of dtoFields) {
-                    fields.push({ ...df });
+              for (const rawParam of splitTopLevelCommas(sig)) {
+                const param = rawParam.trim();
+                if (!param) continue;
+                const hasFromBody = /\[FromBody\b/.test(param);
+                const hasFromQuery = /\[FromQuery\b/.test(param);
+                const hasFromRoute = /\[FromRoute\b/.test(param);
+                const hasFromHeader = /\[FromHeader\b/.test(param);
+                const hasFromServices = /\[FromServices\b/.test(param);
+                if (hasFromServices || hasFromRoute || hasFromHeader) continue;
+
+                const withoutAttrs = param.replace(/\[[^\]]+\]\s*/g, '').trim();
+                const pm = withoutAttrs.match(/^([\w<>?.\[\]]+)\s+(\w+)(?:\s*=\s*([\s\S]+))?$/);
+                if (!pm) continue;
+                const rawType = pm[1];
+                const rawName = pm[2];
+                const hasDefault = pm[3] !== undefined;
+                const isOptional = rawType.endsWith('?') || hasDefault;
+                const simpleType = normalizeSimpleTypeName(rawType);
+
+                if (isPrimitiveOrFrameworkType(simpleType) || /^I[A-Z]/.test(simpleType)) {
+                  if (
+                    simpleType.toLowerCase().includes('cancellationtoken') ||
+                    simpleType.toLowerCase().includes('httpcontext') ||
+                    /^I[A-Z]/.test(simpleType)
+                  ) {
+                    continue;
+                  }
+                  if (hasFromQuery || (!hasFromBody && !pathParamNames.has(rawName.toLowerCase()))) {
+                    const mapped = mapCSharpType(rawType);
+                    if (!existingFieldNames.has(rawName.toLowerCase())) {
+                      existingFieldNames.add(rawName.toLowerCase());
+                      fields.push({
+                        name: rawName,
+                        location: 'query',
+                        type: mapped.type,
+                        format: mapped.format,
+                        required: !isOptional,
+                        isRequired: !isOptional,
+                        validations: isOptional ? [] : [{ type: 'required', rule: 'required' }],
+                      });
+                    }
+                  }
+                  continue;
+                }
+
+                const dtoFields = dtoMap.get(simpleType);
+                if (dtoFields && dtoFields.length > 0) {
+                  if (hasFromQuery || (!hasFromBody && !isWriteMethod)) {
+                    for (const df of dtoFields) {
+                      if (!existingFieldNames.has(df.name.toLowerCase())) {
+                        existingFieldNames.add(df.name.toLowerCase());
+                        fields.push({ ...df, location: 'query' });
+                      }
+                    }
+                  } else if (hasFromBody || isWriteMethod) {
+                    for (const df of dtoFields) {
+                      if (!existingFieldNames.has(df.name.toLowerCase())) {
+                        existingFieldNames.add(df.name.toLowerCase());
+                        fields.push({ ...df, location: 'body' });
+                      }
+                    }
                   }
                 }
               }
@@ -381,19 +775,64 @@ export class AspNetAnalyzer implements CodeAnalyzer {
             tags: [actionTag],
             isPublic,
             fields,
-            expectedResponses: [{ statusCode: method === 'POST' ? 201 : 200, description: 'Success' }],
+            ...(responseSchema ? { responseSchema } : {}),
+            expectedResponses,
           });
         }
       }
 
-      // 2. Minimal APIs (.MapGet("/path", ...), .MapPost("/path", ...))
+      // 2. Minimal APIs (.MapGet("/path", (Dto req, int page) => ...))
       const minimalRegex = /\.Map(Get|Post|Put|Patch|Delete)\s*\(\s*"([^"]+)"/g;
       let minMatch: RegExpExecArray | null;
       while ((minMatch = minimalRegex.exec(src)) !== null) {
         const method = minMatch[1].toUpperCase() as HttpMethod;
         const fullPath = normalizeRoutePath('', minMatch[2]);
-        const after = src.slice(minMatch.index, Math.min(src.length, minMatch.index + 300));
+        const after = src.slice(minMatch.index, Math.min(src.length, minMatch.index + 500));
         const isAuth = /\.RequireAuthorization\s*\(/.test(after);
+        const minFields = extractPathParamFields(fullPath);
+        const existingNames = new Set(minFields.map((f) => f.name.toLowerCase()));
+        const isWriteMethod = method === 'POST' || method === 'PUT' || method === 'PATCH';
+
+        const lambdaOpen = after.indexOf('(', after.indexOf(','));
+        if (lambdaOpen >= 0) {
+          const lambdaClose = findMatchingParen(after, lambdaOpen);
+          if (lambdaClose > lambdaOpen && /^\s*(?:async\s*)?=>/.test(after.slice(lambdaClose + 1, lambdaClose + 12)) || /^\s*=>/.test(after.slice(lambdaClose + 1, lambdaClose + 8))) {
+            const sig = after.slice(lambdaOpen + 1, lambdaClose);
+            for (const rawParam of splitTopLevelCommas(sig)) {
+              const cleaned = rawParam.replace(/\[[^\]]+\]\s*/g, '').trim();
+              const pm = cleaned.match(/^([\w<>?.\[\]]+)\s+(\w+)(?:\s*=\s*([\s\S]+))?$/);
+              if (!pm) continue;
+              const simpleType = normalizeSimpleTypeName(pm[1]);
+              if (dtoMap.has(simpleType)) {
+                for (const df of dtoMap.get(simpleType)!) {
+                  if (!existingNames.has(df.name.toLowerCase())) {
+                    existingNames.add(df.name.toLowerCase());
+                    minFields.push({ ...df, location: isWriteMethod ? 'body' : 'query' });
+                  }
+                }
+              } else if (
+                !isPrimitiveOrFrameworkType(simpleType) ||
+                simpleType.toLowerCase().includes('cancellationtoken') ||
+                simpleType.toLowerCase().includes('httpcontext')
+              ) {
+                continue;
+              } else if (!existingNames.has(pm[2].toLowerCase())) {
+                existingNames.add(pm[2].toLowerCase());
+                const mapped = mapCSharpType(pm[1]);
+                const isOptional = pm[1].endsWith('?') || pm[3] !== undefined;
+                minFields.push({
+                  name: pm[2],
+                  location: 'query',
+                  type: mapped.type,
+                  format: mapped.format,
+                  required: !isOptional,
+                  isRequired: !isOptional,
+                  validations: isOptional ? [] : [{ type: 'required', rule: 'required' }],
+                });
+              }
+            }
+          }
+        }
 
         endpoints.push({
           id: createId('ep'),
@@ -403,7 +842,7 @@ export class AspNetAnalyzer implements CodeAnalyzer {
           description: `ASP.NET Minimal API from ${path.relative(projectDir, file)}`,
           tags: [path.basename(file, '.cs')],
           isPublic: !isAuth,
-          fields: extractPathParamFields(fullPath),
+          fields: minFields,
           expectedResponses: [{ statusCode: method === 'POST' ? 201 : 200, description: 'Success' }],
         });
       }

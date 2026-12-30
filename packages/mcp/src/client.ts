@@ -72,11 +72,11 @@ export class QawireApiClient {
     }
   }
 
-  private async request<T>(
+  private async requestEnvelope<T>(
     endpoint: string,
     options: RequestInit = {},
     timeoutMs?: number
-  ): Promise<T> {
+  ): Promise<{ data: T; pagination?: any }> {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -110,7 +110,19 @@ export class QawireApiClient {
       throw new Error(`Qawire Server Error: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
     }
 
-    return (json?.data !== undefined ? json.data : json) as T;
+    return {
+      data: (json?.data !== undefined ? json.data : json) as T,
+      ...(json?.pagination ? { pagination: json.pagination } : {}),
+    };
+  }
+
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit = {},
+    timeoutMs?: number
+  ): Promise<T> {
+    const env = await this.requestEnvelope<T>(endpoint, options, timeoutMs);
+    return env.data;
   }
 
   async createProject(params: {
@@ -118,6 +130,7 @@ export class QawireApiClient {
     baseUrl: string;
     sourceType?: string;
     sourceValue?: string;
+    codebasePath?: string;
     domain?: string;
     authConfig?: any;
     headers?: Record<string, string>;
@@ -134,7 +147,7 @@ export class QawireApiClient {
     };
     if (params.authConfig) payload.authConfig = params.authConfig;
 
-    if (params.config || params.headers || params.variables || params.personas) {
+    if (params.config || params.headers || params.variables || params.personas || params.codebasePath) {
       const baseConfig = params.config || {};
       const mergedCustomHeaders =
         baseConfig.customHeaders || params.headers
@@ -143,6 +156,7 @@ export class QawireApiClient {
 
       payload.config = {
         ...baseConfig,
+        ...(params.codebasePath ? { codebasePath: params.codebasePath } : {}),
         ...(mergedCustomHeaders ? { customHeaders: mergedCustomHeaders } : {}),
         ...(params.variables ? { variables: params.variables } : {}),
         ...(params.personas ? { personas: normalizePersonas(params.personas) } : {}),
@@ -162,6 +176,7 @@ export class QawireApiClient {
       baseUrl?: string;
       sourceType?: string;
       sourceValue?: string;
+      codebasePath?: string;
       domain?: string;
       authConfig?: any;
       headers?: Record<string, string>;
@@ -183,6 +198,7 @@ export class QawireApiClient {
       params.headers !== undefined ||
       params.variables !== undefined ||
       params.personas !== undefined ||
+      params.codebasePath !== undefined ||
       params.config !== undefined
     ) {
       const existingConfig = existing?.config || {};
@@ -198,6 +214,7 @@ export class QawireApiClient {
       payload.config = {
         ...existingConfig,
         ...(params.config || {}),
+        ...(params.codebasePath !== undefined ? { codebasePath: params.codebasePath } : {}),
         ...(nextCustomHeaders !== undefined ? { customHeaders: nextCustomHeaders } : {}),
         ...(params.personas !== undefined ? { personas: normalizePersonas(params.personas) } : {}),
         ...(params.variables !== undefined
@@ -225,14 +242,59 @@ export class QawireApiClient {
     return this.request<any>(`/api/projects/${projectId}`);
   }
 
-  async getEndpoints(projectId: string) {
-    return this.request<any[]>(`/api/projects/${projectId}/endpoints`);
+  async deleteProject(projectId: string) {
+    return this.request<any>(`/api/projects/${projectId}`, {
+      method: 'DELETE',
+    });
   }
 
-  async scanApi(projectId: string) {
+  async getEndpointsPaged(
+    projectId: string,
+    filters: {
+      page?: number;
+      pageSize?: number;
+      controllerFilter?: string;
+      tag?: string;
+      method?: string;
+      search?: string;
+      summaryOnly?: boolean;
+    } = {}
+  ) {
+    const qs = new URLSearchParams();
+    if (filters.page !== undefined) qs.set('page', String(filters.page));
+    if (filters.pageSize !== undefined) qs.set('pageSize', String(filters.pageSize));
+    if (filters.controllerFilter) qs.set('controllerFilter', filters.controllerFilter);
+    if (filters.tag) qs.set('tag', filters.tag);
+    if (filters.method) qs.set('method', filters.method);
+    if (filters.search) qs.set('search', filters.search);
+    if (filters.summaryOnly !== undefined) qs.set('summaryOnly', String(filters.summaryOnly));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.requestEnvelope<any[]>(`/api/projects/${projectId}/endpoints${suffix}`);
+  }
+
+  async getEndpoints(
+    projectId: string,
+    filters: {
+      page?: number;
+      pageSize?: number;
+      controllerFilter?: string;
+      tag?: string;
+      method?: string;
+      search?: string;
+      summaryOnly?: boolean;
+    } = {}
+  ) {
+    const env = await this.getEndpointsPaged(projectId, filters);
+    return env.data;
+  }
+
+  async scanApi(projectId: string, options?: { pruneStale?: boolean; codebasePath?: string }) {
+    const body: Record<string, any> = {};
+    if (options?.pruneStale) body.pruneStale = true;
+    if (options?.codebasePath) body.codebasePath = options.codebasePath;
     return this.request<any>(`/api/projects/${projectId}/scan`, {
       method: 'POST',
-      body: '{}',
+      body: JSON.stringify(body),
     });
   }
 
@@ -274,6 +336,7 @@ export class QawireApiClient {
       scenarioIds?: string[];
       tags?: string[];
       skipUnresolvedState?: boolean;
+      isolatedState?: boolean;
       variables?: Record<string, any>;
       defaultHeaders?: Record<string, string>;
     } = {}
@@ -439,9 +502,56 @@ export class QawireApiClient {
     });
   }
 
-  async listScenarios(projectId: string, category?: string) {
-    const qs = category ? `?category=${encodeURIComponent(category)}&limit=1000` : '?limit=1000';
-    return this.request<any[]>(`/api/projects/${projectId}/scenarios${qs}`);
+  async listScenariosPaged(
+    projectId: string,
+    filters: {
+      category?: string;
+      controllerFilter?: string;
+      tag?: string;
+      method?: string;
+      search?: string;
+      excludeFlowSteps?: boolean;
+      page?: number;
+      pageSize?: number;
+      summaryOnly?: boolean;
+    } = {}
+  ) {
+    const qs = new URLSearchParams();
+    if (filters.category) qs.set('category', filters.category);
+    if (filters.controllerFilter) qs.set('controllerFilter', filters.controllerFilter);
+    if (filters.tag) qs.set('tag', filters.tag);
+    if (filters.method) qs.set('method', filters.method);
+    if (filters.search) qs.set('search', filters.search);
+    if (filters.excludeFlowSteps !== undefined) qs.set('excludeFlowSteps', String(filters.excludeFlowSteps));
+    if (filters.page !== undefined) qs.set('page', String(filters.page));
+    if (filters.pageSize !== undefined) qs.set('pageSize', String(filters.pageSize));
+    if (filters.summaryOnly !== undefined) qs.set('summaryOnly', String(filters.summaryOnly));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.requestEnvelope<any[]>(`/api/projects/${projectId}/scenarios${suffix}`);
+  }
+
+  async listScenarios(
+    projectId: string,
+    categoryOrFilters?:
+      | string
+      | {
+          category?: string;
+          controllerFilter?: string;
+          tag?: string;
+          method?: string;
+          search?: string;
+          excludeFlowSteps?: boolean;
+          page?: number;
+          pageSize?: number;
+          summaryOnly?: boolean;
+        }
+  ) {
+    const filters =
+      typeof categoryOrFilters === 'string'
+        ? { category: categoryOrFilters }
+        : categoryOrFilters || {};
+    const env = await this.listScenariosPaged(projectId, filters);
+    return env.data;
   }
 
   async getEndpointResponseFields(projectId: string, endpointId: string) {
@@ -450,8 +560,127 @@ export class QawireApiClient {
     );
   }
 
-  async listFlows(projectId: string) {
-    return this.request<any[]>(`/api/projects/${projectId}/flows`);
+  async listFlowsPaged(
+    projectId: string,
+    filters: {
+      page?: number;
+      pageSize?: number;
+      domain?: string;
+      search?: string;
+      summaryOnly?: boolean;
+    } = {}
+  ) {
+    const qs = new URLSearchParams();
+    if (filters.page !== undefined) qs.set('page', String(filters.page));
+    if (filters.pageSize !== undefined) qs.set('pageSize', String(filters.pageSize));
+    if (filters.domain) qs.set('domain', filters.domain);
+    if (filters.search) qs.set('search', filters.search);
+    if (filters.summaryOnly !== undefined) qs.set('summaryOnly', String(filters.summaryOnly));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.requestEnvelope<any[]>(`/api/projects/${projectId}/flows${suffix}`);
+  }
+
+  async listFlows(
+    projectId: string,
+    filters: {
+      page?: number;
+      pageSize?: number;
+      domain?: string;
+      search?: string;
+      summaryOnly?: boolean;
+    } = {}
+  ) {
+    const env = await this.listFlowsPaged(projectId, filters);
+    return env.data;
+  }
+
+  async deleteFlow(projectId: string, flowId: string) {
+    return this.request<any>(`/api/projects/${projectId}/flows/${flowId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async deleteProtocolTest(projectId: string, testId: string) {
+    return this.request<any>(`/api/projects/${projectId}/protocols/tests/${testId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getDrift(projectId: string, base?: string, target?: string) {
+    const qs = new URLSearchParams();
+    if (base) qs.set('base', base);
+    if (target) qs.set('target', target);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<any>(`/api/projects/${projectId}/drift${suffix}`);
+  }
+
+  async activateEnvironment(projectId: string, environment?: string | null) {
+    return this.request<any>(`/api/projects/${projectId}/environment/activate`, {
+      method: 'POST',
+      body: JSON.stringify({ environment: environment ?? null }),
+    });
+  }
+
+  async testWebhook(projectId: string, webhookId?: string) {
+    return this.request<any>(`/api/projects/${projectId}/webhooks/test`, {
+      method: 'POST',
+      body: JSON.stringify(webhookId ? { webhookId } : {}),
+    });
+  }
+
+  async composeAssertions(
+    projectId: string,
+    payload: {
+      prompt: string;
+      endpointId?: string;
+      method?: string;
+      path?: string;
+      sampleResponse?: any;
+    }
+  ) {
+    return this.request<any>(`/api/projects/${projectId}/scenarios/compose-assertions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getExecutiveReport(
+    projectId: string,
+    options: {
+      clientName?: string;
+      auditorName?: string;
+      reportTitle?: string;
+      accentColor?: string;
+    } = {}
+  ) {
+    const qs = new URLSearchParams();
+    if (options.clientName) qs.set('clientName', options.clientName);
+    if (options.auditorName) qs.set('auditorName', options.auditorName);
+    if (options.reportTitle) qs.set('reportTitle', options.reportTitle);
+    if (options.accentColor) qs.set('accentColor', options.accentColor);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const url = `${this.baseUrl}/api/projects/${projectId}/reports/executive${suffix}`;
+    const res = await this.fetchWithDiagnostics(url, {
+      headers: this.apiKey ? { 'X-API-Key': this.apiKey } : {},
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      const msg =
+        json?.error?.message || json?.message || `HTTP ${res.status}: ${res.statusText}`;
+      throw new Error(`Qawire Server Error: ${msg}`);
+    }
+    return {
+      url,
+      html: await res.text(),
+    };
+  }
+
+  async getSettings() {
+    return this.request<any>('/api/settings');
+  }
+
+  async getLicense() {
+    return this.request<any>('/api/license');
   }
 
   async createFlow(projectId: string, payload: any) {

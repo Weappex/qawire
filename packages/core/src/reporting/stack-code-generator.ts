@@ -241,7 +241,7 @@ export class StackCodeGenerator {
       const lines: string[] = [
         '<script setup lang="ts">',
         "import { ref, onMounted } from 'vue';",
-        "import { z } from 'zod';",
+        ...(model ? ["import { z } from 'zod';"] : []),
         '',
         ...blockedNotes,
       ];
@@ -300,11 +300,12 @@ export class StackCodeGenerator {
     }
 
     if (stack === 'nextjs') {
+      const needsZod = Boolean(model || (primaryForm && primaryForm.fields.length > 0));
       const lines: string[] = [
         "'use client';",
         '',
         "import { useEffect, useState, useCallback } from 'react';",
-        "import { z } from 'zod';",
+        ...(needsZod ? ["import { z } from 'zod';"] : []),
         '',
         ...blockedNotes,
       ];
@@ -417,19 +418,73 @@ export class StackCodeGenerator {
 }
 
 /**
- * Re-render all screen snippets on an existing FrontendGuide for a requested target stack
- * without mutating any deterministic grounding or requiring a new LLM call.
+ * Build a grounded, zero-hallucination prompt that any frontend coding agent can use
+ * to scaffold the UI directly from verified endpoints and models.
+ */
+export function buildAiCodingPrompt(guide: FrontendGuide): string {
+  const lines: string[] = [
+    `# Frontend Implementation Blueprint for ${guide.projectName}`,
+    `Base URL: ${guide.baseUrl}`,
+    `Target Stack: ${guide.targetStack} | Auth Type: ${guide.authArchitecture.type}`,
+    `Verified Endpoints: ${guide.summary.verifiedEndpoints}/${guide.summary.totalEndpoints}` +
+      `${guide.summary.authVerifiedEndpoints ? ` | Auth-Only Verified (401/403): ${guide.summary.authVerifiedEndpoints}` : ''}` +
+      ` | Blocked (Do Not Wire): ${guide.summary.blockedEndpoints}`,
+    '',
+    '## Strict Grounding Rules',
+    '- Use ONLY the verified endpoints, paths, JSONPaths, and validation rules listed below.',
+    '- Do NOT wire endpoints marked as BLOCKED; render a disabled placeholder or TODO banner instead.',
+    '- Handle HTTP 401 globally (refresh or redirect to login) and HTTP 403 by hiding role-restricted buttons.',
+    '',
+    '## Screens & Buttons Matrix',
+  ];
+
+  for (const s of guide.screens) {
+    lines.push(`### ${s.title} (${s.routePath}) [${s.uxPattern} | ${s.readiness.toUpperCase()}]`);
+    for (const le of s.loadEndpoints) {
+      lines.push(`- Load: ${le.method} ${le.path} (${le.readiness})`);
+    }
+    for (const act of s.actions) {
+      lines.push(
+        `- Button "${act.label}" -> ${act.method} ${act.path} [intent=${act.intent}, confirm=${act.requiresConfirm}, post=${act.postAction}, status=${act.readiness}]`
+      );
+    }
+    if (s.uxNotes && s.uxNotes.length > 0) {
+      lines.push(`- UX Notes: ${s.uxNotes.join(' | ')}`);
+    }
+  }
+
+  if (guide.blockedEndpoints.length > 0) {
+    lines.push('', '## BLOCKED BACKEND ENDPOINTS (DO NOT WIRE YET)');
+    for (const b of guide.blockedEndpoints) {
+      lines.push(`- ${b.method} ${b.path} (${b.statusCode ?? 'ERR'}): ${b.reason}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Re-render all screen snippets and Section 6 (aiCodingPrompt) on an existing FrontendGuide
+ * for a requested target stack without mutating any deterministic grounding or requiring a new LLM call.
  */
 export function retargetGuideStack(guide: FrontendGuide, stack: FrontendTargetStack): FrontendGuide {
-  if (!stack || guide.targetStack === stack && guide.screens.every((s) => s.stackSnippet?.stack === stack)) {
-    return guide;
-  }
-  return {
+  if (!stack) return guide;
+  const screens = guide.screens.map((screen) => ({
+    ...screen,
+    stackSnippet: StackCodeGenerator.generateScreenSnippet(screen, guide.dataModels, stack, guide.baseUrl),
+  }));
+  const updated: FrontendGuide = {
     ...guide,
     targetStack: stack,
-    screens: guide.screens.map((screen) => ({
-      ...screen,
-      stackSnippet: StackCodeGenerator.generateScreenSnippet(screen, guide.dataModels, stack, guide.baseUrl),
-    })),
+    authArchitecture: {
+      ...guide.authArchitecture,
+      tokenStorageHint:
+        stack === 'flutter'
+          ? 'Store access/refresh tokens in flutter_secure_storage and attach via Dio Interceptor.'
+          : 'Attach Bearer token via API client interceptor; clear state & redirect to /auth/login on HTTP 401.',
+    },
+    screens,
   };
+  updated.aiCodingPrompt = buildAiCodingPrompt(updated);
+  return updated;
 }

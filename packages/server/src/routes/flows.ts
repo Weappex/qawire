@@ -328,6 +328,22 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
       stepsInput: body.steps,
     });
 
+    const configuredPersonas = new Set<string>(['default', 'userb']);
+    const rawPersonas = ((project.config as any)?.personas || []) as Array<any>;
+    for (const p of rawPersonas) {
+      if (p?.key) configuredPersonas.add(String(p.key).trim().toLowerCase());
+      if (p?.name) configuredPersonas.add(String(p.name).trim().toLowerCase());
+      if (p?.id) configuredPersonas.add(String(p.id).trim().toLowerCase());
+    }
+    const warnings: string[] = [];
+    for (const st of savedSteps) {
+      if (st.persona && !configuredPersonas.has(String(st.persona).trim().toLowerCase())) {
+        warnings.push(
+          `Step ${st.stepOrder} references unconfigured persona "${st.persona}". Define it in project.config.personas or it will fall back to default auth.`
+        );
+      }
+    }
+
     return reply.status(201).send({
       success: true,
       data: {
@@ -339,6 +355,7 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
         status: 'confirmed',
         steps: savedSteps,
         savedScenarios,
+        ...(warnings.length > 0 ? { warnings } : {}),
         createdAt: now,
       },
     });
@@ -384,6 +401,7 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
       .where(eq(businessFlows.id, fid));
 
     let savedSteps: any[] = [];
+    const warnings: string[] = [];
     if (Array.isArray(body.steps)) {
       const res = await persistFlowStepsAndScenarios({
         projectId: id,
@@ -393,6 +411,21 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
         stepsInput: body.steps,
       });
       savedSteps = res.savedSteps;
+
+      const project = await db.query.projects.findFirst({ where: eq(projects.id, id) });
+      const configuredPersonas = new Set<string>(['default', 'userb']);
+      for (const p of ((project?.config as any)?.personas || []) as Array<any>) {
+        if (p?.key) configuredPersonas.add(String(p.key).trim().toLowerCase());
+        if (p?.name) configuredPersonas.add(String(p.name).trim().toLowerCase());
+        if (p?.id) configuredPersonas.add(String(p.id).trim().toLowerCase());
+      }
+      for (const st of savedSteps) {
+        if (st.persona && !configuredPersonas.has(String(st.persona).trim().toLowerCase())) {
+          warnings.push(
+            `Step ${st.stepOrder} references unconfigured persona "${st.persona}". Define it in project.config.personas or it will fall back to default auth.`
+          );
+        }
+      }
     }
 
     return reply.send({
@@ -403,6 +436,7 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
         description: nextDesc,
         domain: nextDomain,
         steps: savedSteps,
+        ...(warnings.length > 0 ? { warnings } : {}),
         updatedAt: now,
       },
     });

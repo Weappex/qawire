@@ -48,9 +48,17 @@ export const WebSocketTestSpecSchema = z.object({
   insecureSkipVerify: z.boolean().optional().default(false),
   connectTimeoutMs: z.number().int().min(100).max(60000).optional().default(10000),
   totalTimeoutMs: z.number().int().min(500).max(120000).optional().default(30000),
+  expectedHttpStatus: z
+    .union([z.number().int().min(100).max(599), z.array(z.number().int().min(100).max(599))])
+    .optional(),
+  signalrNegotiate: z.boolean().optional(),
+  accessToken: z.string().max(8000).optional(),
   variables: z.record(z.any()).optional(),
-  steps: z.array(WebSocketStepSchema).min(1, 'At least one WebSocket step is required').max(100),
-});
+  steps: z.array(WebSocketStepSchema).max(100).default([]),
+}).refine(
+  (d) => (Array.isArray(d.steps) && d.steps.length > 0) || d.expectedHttpStatus !== undefined,
+  'At least one WebSocket step is required unless expectedHttpStatus is specified'
+);
 
 export const GrpcCallTypeSchema = z.enum([
   'unary',

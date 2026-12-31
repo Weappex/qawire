@@ -14,7 +14,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
 [![MCP Tools](https://img.shields.io/badge/MCP%20Tools-47%20Zero--LLM-0284c7.svg)](#mcp-server-47-zero-llm-tools)
 [![License](https://img.shields.io/badge/License-AGPL--3.0%20%2F%20Commercial-slate.svg)](./COMMERCIAL-LICENSE.md)
-[![M8ven Score](https://m8ven.ai/badge/mcp/weappex-argus-26kpsh?v=71d80e9437842084f2b4100ff73a7de4)](https://m8ven.ai/mcp/weappex-argus-26kpsh?s=readme)
+[![M8ven Score](https://m8ven.ai/badge/mcp/weappex/qawire?v=71d80e9437842084f2b4100ff73a7de4)](https://m8ven.ai/mcp/weappex/qawire?s=readme)
 
 **Zero cloud account required.** Your OpenAPI specs, `.proto` files, bearer tokens, and test histories stay inside a local SQLite database on your machine or private Docker network.
 
@@ -115,6 +115,8 @@ pnpm qawire serve
 
 *(For hot-reload development, run `pnpm dev` instead of `pnpm qawire serve`.)*
 
+> **Database Migration Note (`argus.db` → `qawire.db`):** The default SQLite database path changed from `./data/argus.db` to `./data/qawire.db`. If you are upgrading from an earlier Argus installation and want to keep existing projects, either rename `./data/argus.db` to `./data/qawire.db` (along with `-wal`/`-shm` sidecars if present) or set `DATABASE_PATH=./data/argus.db` in `.env`.
+
 ---
 
 ## CLI Reference
@@ -208,6 +210,32 @@ All **47 MCP tools** grouped by workflow:
 - **Protocols — gRPC / WebSocket / SignalR (9):** `qawire_discover_protocols`, `qawire_get_protocol_catalog`, `qawire_list_protocol_tests`, `qawire_save_protocol_test`, `qawire_delete_protocol_test`, `qawire_list_protocol_runs`, `qawire_run_websocket_test`, `qawire_inspect_grpc_services`, `qawire_run_grpc_test`
 - **Load & Performance (2):** `qawire_run_load_test`, `qawire_get_load_run`
 
+### Tool Exposure Modes (`QAWIRE_MCP_MODE`) & QuickJS-WASM Code Mode
+
+Qawire MCP supports 3 exposure modes via `QAWIRE_MCP_MODE` (default: `full` for 100% backward compatibility):
+
+| Mode | Tools Exposed | Description |
+| :--- | :---: | :--- |
+| **`full`** *(default)* | 47 | All individual tools across every workflow |
+| **`unified`** | 14 | 11 strictly cohesive domain tools (`qawire_projects`, `qawire_discovery`, `qawire_scenarios`, `qawire_runs`, `qawire_flows`, `qawire_protocols`, `qawire_load`, `qawire_guide`, `qawire_http`, `qawire_webhooks`, `qawire_platform`) + 3 Code Mode tools |
+| **`code`** | 3 | `qawire_sdk_docs`, `qawire_execute_readonly`, and `qawire_execute` inside a hardened QuickJS-WASM sandbox |
+
+Example single-turn workflow in `unified` or `code` mode (`qawire_execute`):
+
+```js
+const p = await qawire.projects.create({ name: 'Audit', baseUrl: 'http://localhost:5073', sourceType: 'openapi', sourceValue: 'http://localhost:5073/swagger/v1/swagger.json' });
+try {
+  await qawire.discovery.scan(p.id, { pruneStale: true });
+  const publicEps = (await qawire.discovery.listAllEndpoints(p.id)).filter(e => !e.authRequired);
+  const r1 = await qawire.runs.runTests(p.id, { isolatedState: true });
+  return { publicCount: publicEps.length, health: r1.healthScore };
+} finally {
+  await qawire.projects.delete(p.id);
+}
+```
+
+Sandbox guardrails (`quickjs-emscripten` WASM): zero host globals (`fs`, `fetch`, `http`, `child_process`, `process`, `require`), 64 MB heap cap, 512 KB stack, 60s CPU interrupt deadline, max 200 SDK calls/script, and 64 KB output truncation. `qawire_execute_readonly` physically omits all mutating methods, `http`, and `webhooks`.
+
 ---
 
 ## Architecture (Turborepo Monorepo)
@@ -215,11 +243,12 @@ All **47 MCP tools** grouped by workflow:
 | Package | Responsibility |
 | :--- | :--- |
 | `@qawire/shared` | Domain types, Zod schemas, hierarchy builder, licensing types, JSONPath helpers |
+| `@qawire/sdk` | Typed 11-namespace SDK wrapper (`createQawireSdk`, `createReadonlyQawireSdk`), loop helpers, and compact `.d.ts` docs over `QawireApiClient` |
 | `@qawire/core` | Ingestion (`openapi`, `postman`, `graphql`, `proto`, `code` analyzers, `protocol-discovery`), execution engines (HTTP, WebSocket/SignalR, gRPC, Load), reporting (`HTML`, `Markdown`, `JSON`, `JUnit XML`, `Executive Audit`), frontend guide generator, and offline `Ed25519` license verifier |
 | `@qawire/server` | Fastify 5 API + SSE streaming + SQLite / Drizzle ORM + API-key auth + CORS allowlist + SSRF safety guards |
 | `@qawire/web` | Next.js 15 App Router UI with Dark Nebula & Porcelain Light themes, Load Studio, gRPC/SignalR Studios, Live Prototype & License Settings |
 | `@qawire/cli` | `init`, `scan`, `test`, `ws`, `grpc`, `load`, `guide`, `serve` |
-| `@qawire/mcp` | Stdio MCP server exposing 47 Zero-LLM tools |
+| `@qawire/mcp` | Stdio MCP server supporting `QAWIRE_MCP_MODE=full|unified|code` with hardened QuickJS-WASM Code Mode |
 
 ---
 

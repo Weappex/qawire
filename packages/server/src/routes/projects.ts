@@ -161,6 +161,12 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
     if (parseResult.data.sourceType === 'code' && parseResult.data.sourceValue) {
       assertSafeWorkspacePath(parseResult.data.sourceValue);
     }
+    const rawCreateCodebase =
+      (parseResult.data as any).codebasePath ||
+      (parseResult.data.config as any)?.codebasePath;
+    if (typeof rawCreateCodebase === 'string' && rawCreateCodebase.trim()) {
+      assertSafeWorkspacePath(rawCreateCodebase.trim());
+    }
 
     const project = await projectService.create(parseResult.data);
     return reply.status(201).send({
@@ -211,6 +217,12 @@ export const projectRoutes: FastifyPluginAsync = async (app: FastifyInstance) =>
     }
     if (parseResult.data.sourceType === 'code' && parseResult.data.sourceValue) {
       assertSafeWorkspacePath(parseResult.data.sourceValue);
+    }
+    const rawUpdateCodebase =
+      (parseResult.data as any).codebasePath ||
+      (parseResult.data.config as any)?.codebasePath;
+    if (typeof rawUpdateCodebase === 'string' && rawUpdateCodebase.trim()) {
+      assertSafeWorkspacePath(rawUpdateCodebase.trim());
     }
 
     const updated = await projectService.update(id, parseResult.data);

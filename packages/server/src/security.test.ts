@@ -120,16 +120,80 @@ describe('Qawire P0 Security Controls', () => {
     });
     expect(metaRes.statusCode).toBe(403);
 
+    for (const bypassUrl of [
+      'http://[::ffff:169.254.169.254]/latest/meta-data/',
+      'http://[0:0:0:0:0:ffff:169.254.169.254]/latest/meta-data/',
+      'http://[::ffff:a9fe:a9fe]/latest/meta-data/',
+      'http://[::ffff:100.100.100.200]/latest/meta-data/',
+      'http://[::a9fe:a9fe]/latest/meta-data/',
+      'http://[64:ff9b::169.254.169.254]/latest/meta-data/',
+      'http://[fe80::1]/',
+      'http://[febf::1]/',
+      'http://100.100.100.200/latest/meta-data/',
+    ]) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/manual/send',
+        payload: { method: 'GET', url: bypassUrl },
+      });
+      expect(res.statusCode, `expected 403 for ${bypassUrl}`).toBe(403);
+      expect(JSON.parse(res.body).error?.code).toBe('SSRF_BLOCKED');
+    }
+
     process.env.QAWIRE_BLOCK_PRIVATE_NETWORKS = 'true';
-    const localRes = await app.inject({
-      method: 'POST',
-      url: '/api/manual/send',
-      payload: { method: 'GET', url: 'http://127.0.0.1:8008/' },
-    });
-    expect(localRes.statusCode).toBe(403);
+    for (const privUrl of [
+      'http://127.0.0.1:8008/',
+      'http://[::ffff:127.0.0.1]/',
+      'http://[::ffff:10.0.0.1]/',
+      'http://[::ffff:192.168.1.1]/',
+      'http://[0:0:0:0:0:ffff:172.16.0.1]/',
+      'http://[::1]/',
+      'http://[fd00::1]/',
+    ]) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/manual/send',
+        payload: { method: 'GET', url: privUrl },
+      });
+      expect(res.statusCode, `expected 403 for ${privUrl}`).toBe(403);
+      expect(JSON.parse(res.body).error?.code).toBe('SSRF_BLOCKED');
+    }
   });
 
-  it('enforces QAWIRE_WORKSPACE_ROOTS for code-scan projects', async () => {
+  it('blocks sensitive system directories even when QAWIRE_WORKSPACE_ROOTS is unset', async () => {
+    delete process.env.QAWIRE_WORKSPACE_ROOTS;
+    process.env.NODE_ENV = 'test';
+
+    const { assertSafeWorkspacePath } = await import('./services/security-guards.js');
+
+    for (const dir of ['/etc', '/proc', '/sys', '/root', '/boot', '/dev', '/var/run', '/run', '/']) {
+      expect(() => assertSafeWorkspacePath(dir), `expected block for ${dir}`).toThrow(
+        /sensitive system directory/i
+      );
+    }
+
+    // Valid temp directory remains allowed in local mode
+    const okDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qawire-safe-ws-'));
+    try {
+      expect(() => assertSafeWorkspacePath(okDir)).not.toThrow();
+
+      // Symlink pointing to /etc must be resolved and blocked
+      const linkPath = path.join(okDir, 'etc-link');
+      try {
+        fs.symlinkSync('/etc', linkPath);
+        expect(() => assertSafeWorkspacePath(linkPath)).toThrow(/sensitive system directory/i);
+        expect(() => assertSafeWorkspacePath(path.join(linkPath, 'nonexistent-sub'))).toThrow(
+          /sensitive system directory/i
+        );
+      } catch (err: any) {
+        if (err?.code !== 'EPERM' && err?.code !== 'ENOSYS') throw err;
+      }
+    } finally {
+      fs.rmSync(okDir, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces QAWIRE_WORKSPACE_ROOTS and blocks sensitive codebasePath on project create/update', async () => {
     process.env.QAWIRE_WORKSPACE_ROOTS = os.tmpdir();
 
     const blockedRes = await app.inject({
@@ -143,6 +207,43 @@ describe('Qawire P0 Security Controls', () => {
       },
     });
     expect(blockedRes.statusCode).toBe(403);
+
+    delete process.env.QAWIRE_WORKSPACE_ROOTS;
+    const blockedCodebaseRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      payload: {
+        name: 'Blocked CodebasePath Test',
+        baseUrl: 'https://example.com',
+        sourceType: 'openapi',
+        config: { codebasePath: '/etc' },
+      },
+    });
+    expect(blockedCodebaseRes.statusCode).toBe(403);
+    expect(JSON.parse(blockedCodebaseRes.body).error?.code).toBe('WORKSPACE_PATH_BLOCKED');
+
+    const okProjectRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      payload: {
+        name: 'Safe Project',
+        baseUrl: 'https://example.com',
+        sourceType: 'openapi',
+      },
+    });
+    expect(okProjectRes.statusCode).toBe(201);
+    const pid = JSON.parse(okProjectRes.body).data.id;
+
+    const blockedUpdateRes = await app.inject({
+      method: 'PUT',
+      url: `/api/projects/${pid}`,
+      payload: {
+        config: { codebasePath: '/proc' },
+      },
+    });
+    expect(blockedUpdateRes.statusCode).toBe(403);
+
+    await app.inject({ method: 'DELETE', url: `/api/projects/${pid}` });
   });
 
   it('encrypts secrets at rest with AES-256-GCM when QAWIRE_SECRET_KEY is set', async () => {

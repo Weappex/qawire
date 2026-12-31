@@ -232,6 +232,8 @@ export interface WsHubDescriptor {
   kind: 'signalr' | 'websocket' | 'socketio';
   framing: WsFramingMode;
   methods: WsHubMethodDescriptor[];
+  clientInterface?: string;
+  clientMethods?: WsHubMethodDescriptor[];
   sourceFile?: string;
 }
 

@@ -199,9 +199,15 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       );
 
       if (scenarios.length === 0) {
+        const errorMessage =
+          allScenarios.length === 0
+            ? 'No test scenarios found. Please run /api/projects/:id/analyze first.'
+            : req.body?.scenarioIds && req.body.scenarioIds.length > 0
+              ? 'No matching scenarios found for the provided scenarioIds.'
+              : 'No matching test scenarios found for the supplied filters.';
         return reply.status(400).send({
           success: false,
-          error: 'No test scenarios found. Please run /api/projects/:id/analyze first.',
+          error: errorMessage,
         });
       }
 

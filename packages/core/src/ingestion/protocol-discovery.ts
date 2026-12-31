@@ -145,6 +145,14 @@ interface ParsedCSharpClass {
   name: string;
   isAbstract: boolean;
   baseTypes: string[];
+  clientInterface?: string;
+  body: string;
+  sourceFile?: string;
+}
+
+interface ParsedCSharpInterface {
+  name: string;
+  baseInterfaces: string[];
   body: string;
   sourceFile?: string;
 }
@@ -155,6 +163,55 @@ function normalizeBaseTypeName(raw: string): string {
   return withoutConstraints.includes('.')
     ? withoutConstraints.split('.').pop()!.trim()
     : withoutConstraints.trim();
+}
+
+function extractClientInterfaceFromBaseList(baseListRaw: string): string | undefined {
+  for (const raw of splitTopLevelParams(baseListRaw)) {
+    const match = raw.match(/(?:^|\.)(?:Hub|DynamicHub|\w*Hub)\s*<\s*([A-Za-z0-9_.]+)\s*>/);
+    if (match && match[1]) {
+      const full = match[1].trim();
+      return full.includes('.') ? full.split('.').pop()! : full;
+    }
+  }
+  return undefined;
+}
+
+function extractCSharpInterfaces(sourceCode: string, sourceFile?: string): ParsedCSharpInterface[] {
+  const results: ParsedCSharpInterface[] = [];
+  const ifaceRegex =
+    /((?:(?:public|internal|partial)\s+)*)interface\s+([A-Za-z0-9_]+)(?:\s*<[^>]*>)?(?:\s*:\s*([^{;]+))?\s*\{/g;
+  let m: RegExpExecArray | null;
+  while ((m = ifaceRegex.exec(sourceCode)) !== null) {
+    const name = m[2];
+    const baseListRaw = (m[3] || '').replace(/\bwhere\b[\s\S]*$/i, '').trim();
+    const openIdx = m.index + m[0].length - 1;
+    const body = extractBalancedBlock(sourceCode, openIdx);
+    const baseInterfaces = baseListRaw
+      ? splitTopLevelParams(baseListRaw).map(normalizeBaseTypeName).filter(Boolean)
+      : [];
+    results.push({ name, baseInterfaces, body, sourceFile });
+  }
+  return results;
+}
+
+function extractInterfaceMethodsFromBody(
+  body: string,
+  seenMethods: Set<string>
+): WsHubMethodDescriptor[] {
+  const methods: WsHubMethodDescriptor[] = [];
+  const methodRegex =
+    /(?:public\s+)?(?:Task(?:<[^>]+>)?|ValueTask(?:<[^>]+>)?|void)\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*;/g;
+  let mm: RegExpExecArray | null;
+  while ((mm = methodRegex.exec(body)) !== null) {
+    const methodName = mm[1];
+    const paramsRaw = mm[2];
+    if (seenMethods.has(methodName)) continue;
+    seenMethods.add(methodName);
+    const parameters = parseCSharpParameters(paramsRaw);
+    const sampleArguments = parameters.map((p) => sampleValueForParamType(p.name, p.type));
+    methods.push({ name: methodName, parameters, sampleArguments, returnType: 'Task' });
+  }
+  return methods;
 }
 
 function extractCSharpClasses(sourceCode: string, sourceFile?: string): ParsedCSharpClass[] {
@@ -172,11 +229,13 @@ function extractCSharpClasses(sourceCode: string, sourceFile?: string): ParsedCS
     const baseTypes = splitTopLevelParams(baseListRaw)
       .map(normalizeBaseTypeName)
       .filter(Boolean);
+    const clientInterface = extractClientInterfaceFromBaseList(baseListRaw);
 
     results.push({
       name,
       isAbstract: /\babstract\b/.test(modifiers),
       baseTypes,
+      ...(clientInterface ? { clientInterface } : {}),
       body,
       sourceFile,
     });
@@ -216,8 +275,40 @@ function extractHubMethodsFromBody(
 
 function resolveSignalRHubsFromClasses(
   classes: ParsedCSharpClass[],
-  routeMap: Map<string, string>
+  routeMap: Map<string, string>,
+  interfaces: ParsedCSharpInterface[] = []
 ): WsHubDescriptor[] {
+  const mergedInterfaces = new Map<string, ParsedCSharpInterface>();
+  for (const iface of interfaces) {
+    const prev = mergedInterfaces.get(iface.name);
+    if (!prev) {
+      mergedInterfaces.set(iface.name, { ...iface, baseInterfaces: [...iface.baseInterfaces] });
+    } else {
+      mergedInterfaces.set(iface.name, {
+        name: iface.name,
+        baseInterfaces: Array.from(new Set([...prev.baseInterfaces, ...iface.baseInterfaces])),
+        body: `${prev.body}\n${iface.body}`,
+        sourceFile: prev.sourceFile || iface.sourceFile,
+      });
+    }
+  }
+
+  const collectInterfaceMethods = (
+    ifaceName: string,
+    seen: Set<string>,
+    visited = new Set<string>()
+  ): WsHubMethodDescriptor[] => {
+    if (visited.has(ifaceName)) return [];
+    visited.add(ifaceName);
+    const iface = mergedInterfaces.get(ifaceName);
+    if (!iface) return [];
+    const list = extractInterfaceMethodsFromBody(iface.body, seen);
+    for (const base of iface.baseInterfaces) {
+      list.push(...collectInterfaceMethods(base, seen, visited));
+    }
+    return list;
+  };
+
   const merged = new Map<string, ParsedCSharpClass>();
   for (const cls of classes) {
     const prev = merged.get(cls.name);
@@ -228,6 +319,7 @@ function resolveSignalRHubsFromClasses(
         name: cls.name,
         isAbstract: prev.isAbstract || cls.isAbstract,
         baseTypes: Array.from(new Set([...prev.baseTypes, ...cls.baseTypes])),
+        clientInterface: prev.clientInterface || cls.clientInterface,
         body: `${prev.body}\n${cls.body}`,
         sourceFile: prev.sourceFile || cls.sourceFile,
       });
@@ -269,6 +361,22 @@ function resolveSignalRHubsFromClasses(
     return methods;
   };
 
+  const resolveClientInterface = (
+    className: string,
+    visited = new Set<string>()
+  ): string | undefined => {
+    if (visited.has(className)) return undefined;
+    visited.add(className);
+    const cls = merged.get(className);
+    if (!cls) return undefined;
+    if (cls.clientInterface) return cls.clientInterface;
+    for (const base of cls.baseTypes) {
+      const inherited = resolveClientInterface(base, visited);
+      if (inherited) return inherited;
+    }
+    return undefined;
+  };
+
   const hubs: WsHubDescriptor[] = [];
   for (const cls of merged.values()) {
     if (cls.isAbstract) continue;
@@ -278,6 +386,10 @@ function resolveSignalRHubsFromClasses(
     const methods = collectInheritedMethods(cls.name, seenMethods);
     const defaultRoute = `/hubs/${cls.name.replace(/Hub$/i, '').toLowerCase()}`;
     const route = routeMap.get(cls.name) || defaultRoute;
+    const clientInterface = resolveClientInterface(cls.name);
+    const clientMethods = clientInterface
+      ? collectInterfaceMethods(clientInterface, new Set<string>())
+      : [];
 
     hubs.push({
       name: cls.name,
@@ -285,6 +397,8 @@ function resolveSignalRHubsFromClasses(
       kind: 'signalr',
       framing: 'signalr',
       methods,
+      ...(clientInterface ? { clientInterface } : {}),
+      ...(clientMethods.length > 0 ? { clientMethods } : {}),
       ...(cls.sourceFile ? { sourceFile: cls.sourceFile } : {}),
     });
   }
@@ -297,7 +411,8 @@ function parseCSharpHubClasses(
   sourceFile?: string
 ): WsHubDescriptor[] {
   const classes = extractCSharpClasses(sourceCode, sourceFile);
-  return resolveSignalRHubsFromClasses(classes, routeMap);
+  const interfaces = extractCSharpInterfaces(sourceCode, sourceFile);
+  return resolveSignalRHubsFromClasses(classes, routeMap, interfaces);
 }
 
 function parseNestAndFastApiHubs(sourceCode: string, sourceFile?: string): WsHubDescriptor[] {
@@ -450,17 +565,21 @@ export async function discoverProtocolsFromDirectory(dirPath: string): Promise<{
   const { csFiles, protoFiles, wsCodeFiles } = collectSourceFiles(resolved);
   const routeMap = new Map<string, string>();
   const allParsedClasses: ParsedCSharpClass[] = [];
+  const allParsedInterfaces: ParsedCSharpInterface[] = [];
 
-  // Pass 1: Collect MapHub routes and ALL C# classes with inheritance (enables multi-file SignalR base hubs)
+  // Pass 1: Collect MapHub routes, C# classes with inheritance, and C# interfaces (for Hub<TClient>)
   for (const file of csFiles) {
     try {
       const content = fs.readFileSync(file, 'utf8');
+      const rel = path.relative(resolved, file);
       if (content.includes('MapHub')) {
         collectMapHubRoutes(content, routeMap);
       }
       if (content.includes('class ') && content.includes(':')) {
-        const rel = path.relative(resolved, file);
         allParsedClasses.push(...extractCSharpClasses(content, rel));
+      }
+      if (content.includes('interface ')) {
+        allParsedInterfaces.push(...extractCSharpInterfaces(content, rel));
       }
     } catch {
       // Ignore unreadable file
@@ -469,8 +588,8 @@ export async function discoverProtocolsFromDirectory(dirPath: string): Promise<{
 
   const hubsByKey = new Map<string, WsHubDescriptor>();
 
-  // Pass 2: Resolve all concrete SignalR Hub classes across inheritance chains + cross-file routes
-  for (const hub of resolveSignalRHubsFromClasses(allParsedClasses, routeMap)) {
+  // Pass 2: Resolve all concrete SignalR Hub classes across inheritance chains + cross-file routes + Hub<TClient>
+  for (const hub of resolveSignalRHubsFromClasses(allParsedClasses, routeMap, allParsedInterfaces)) {
     hubsByKey.set(hub.name, hub);
   }
 

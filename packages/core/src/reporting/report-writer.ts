@@ -73,10 +73,12 @@ export class ReportWriter {
             const opsRowsHtml = ep.operations
               .map((op) => {
                 const rowId = `details-${detailCounter++}`;
-                const isPass = op.status === 'passed';
-                const statusBadge = isPass
-                  ? '<span class="badge badge-pass">PASS</span>'
-                  : '<span class="badge badge-fail">FAIL</span>';
+                const statusBadge =
+                  op.status === 'passed'
+                    ? '<span class="badge badge-pass">PASS</span>'
+                    : op.status === 'skipped'
+                      ? '<span class="badge badge-skip">SKIP</span>'
+                      : '<span class="badge badge-fail">FAIL</span>';
 
                 const assertions = op.assertions || [];
                 const assertionsHtml =
@@ -367,6 +369,7 @@ export class ReportWriter {
 
     .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 500; font-family: "JetBrains Mono", monospace; }
     .badge-pass { background: rgba(34, 197, 94, 0.1); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.22); }
+    .badge-skip { background: rgba(234, 179, 8, 0.1); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.25); }
     .badge-fail { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.22); }
     .badge-leak { background: rgba(239, 68, 68, 0.16); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.35); }
 
@@ -594,7 +597,12 @@ export class ReportWriter {
         );
 
         for (const op of ep.operations) {
-          const icon = op.status === 'passed' ? '✅ PASS' : '❌ FAIL';
+          const icon =
+            op.status === 'passed'
+              ? '✅ PASS'
+              : op.status === 'skipped'
+                ? '⏭️ SKIP'
+                : '❌ FAIL';
           const rawNote =
             op.failedAssertions.length > 0
               ? Array.from(
@@ -602,7 +610,9 @@ export class ReportWriter {
                 )
                   .join('; ')
                   .replace(/\|/g, '\\|')
-              : '—';
+              : op.status === 'skipped'
+                ? 'Skipped'
+                : '—';
           const note = rawNote.length > 280 ? `${rawNote.slice(0, 277)}...` : rawNote;
           lines.push(
             `| #${op.executionOrder} | ${icon} | \`${op.category}\` | ${op.name.replace(/\|/g, '\\|')} | \`${op.statusCode ?? '-'}\` | ${op.durationMs}ms | ${note} |`
@@ -621,6 +631,7 @@ export class ReportWriter {
   static generateJUnitXml(data: ReportData): string {
     const hierarchy = this.resolveHierarchy(data);
     const durationSec = (data.durationMs / 1000).toFixed(3);
+    let totalSkipped = 0;
 
     const suitesXml = hierarchy
       .map((ctrl) => {
@@ -630,6 +641,12 @@ export class ReportWriter {
             0
           ) / 1000
         ).toFixed(3);
+
+        const ctrlSkipped = ctrl.endpoints.reduce(
+          (acc, e) => acc + e.operations.filter((o) => o.status === 'skipped').length,
+          0
+        );
+        totalSkipped += ctrlSkipped;
 
         const casesXml = ctrl.endpoints
           .flatMap((ep) =>
@@ -647,19 +664,28 @@ export class ReportWriter {
       <failure message="${failureMsg}" type="AssertionFailure">${failureMsg}</failure>
     </testcase>`;
               }
+              if (op.status === 'skipped') {
+                const skipMsg = escapeXml(
+                  op.failedAssertions.map((a) => a.message || a.description || a.type).join('; ') ||
+                    'Scenario skipped'
+                );
+                return `    <testcase classname="${classname}" name="${tcName}" time="${tcDuration}">
+      <skipped message="${skipMsg}" />
+    </testcase>`;
+              }
               return `    <testcase classname="${classname}" name="${tcName}" time="${tcDuration}" />`;
             })
           )
           .join('\n');
 
-        return `  <testsuite name="${escapeXml(`#${ctrl.orderIndex} [${ctrl.precedence.code}] ${ctrl.name}`)}" tests="${ctrl.totalOperations}" failures="${ctrl.failed}" errors="0" time="${ctrlDurSec}" timestamp="${data.timestamp}">
+        return `  <testsuite name="${escapeXml(`#${ctrl.orderIndex} [${ctrl.precedence.code}] ${ctrl.name}`)}" tests="${ctrl.totalOperations}" failures="${ctrl.failed}" skipped="${ctrlSkipped}" errors="0" time="${ctrlDurSec}" timestamp="${data.timestamp}">
 ${casesXml}
   </testsuite>`;
       })
       .join('\n');
 
     return `<?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="${escapeXml(data.title)}" tests="${data.total}" failures="${data.failed}" errors="0" time="${durationSec}">
+<testsuites name="${escapeXml(data.title)}" tests="${data.total}" failures="${data.failed}" skipped="${totalSkipped}" errors="0" time="${durationSec}">
 ${suitesXml}
 </testsuites>`;
   }

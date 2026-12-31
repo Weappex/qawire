@@ -19,7 +19,7 @@ export class ScenarioAgent {
    */
   generateForEndpoint(projectId: string, endpoint: BlueprintEndpoint, domain: string = 'general'): TestScenario[] {
     const scenarios: TestScenario[] = [];
-    const { valid, invalid } = this.dataAgent.generatePayloads(endpoint.fields, domain, {
+    const { valid, queryValid, invalid } = this.dataAgent.generatePayloads(endpoint.fields, domain, {
       path: endpoint.path,
       method: endpoint.method,
     });
@@ -89,8 +89,8 @@ export class ScenarioAgent {
       producesState[`${epEntityInfo.entityKey}_ID`] = '$.items[0].id || $.data[0].id || $[0].id';
     }
 
-    // Track any {{state:...}} placeholders in happyPayload inside requiresState
-    const payloadJson = JSON.stringify(happyPayload);
+    // Track any {{state:...}} placeholders in happyPayload or queryValid inside requiresState
+    const payloadJson = JSON.stringify({ happyPayload, queryValid });
     const stateRefs = payloadJson.matchAll(/\{\{state:([A-Za-z0-9_]+)\}\}/g);
     for (const m of stateRefs) {
       if (m[1]) {
@@ -103,6 +103,7 @@ export class ScenarioAgent {
     for (const [reqKey, reqFlag] of Object.entries(interpolated.requiresState)) {
       requiresState[reqKey] = reqFlag;
     }
+    const hasQueryParams = Object.keys(queryValid).length > 0;
 
     // Derive baseline response field type assertions directly from OpenAPI/Swagger responseSchema when available
     const derivedFieldTypes: FieldTypeAssertion[] = endpoint.responseSchema
@@ -132,6 +133,7 @@ export class ScenarioAgent {
         method: endpoint.method,
         path: happyPath,
         headers: includeBody ? { 'Content-Type': 'application/json' } : {},
+        ...(hasQueryParams ? { query: { ...queryValid } } : {}),
         body: includeBody ? happyPayload : undefined,
       },
       expected: {
@@ -152,11 +154,19 @@ export class ScenarioAgent {
       updatedAt: now,
     });
 
-    // 2. Validation Scenarios (for mutations with fields)
+    // 2. Validation Scenarios (for mutations with fields and query parameter validations)
     for (const inv of invalid) {
       const payload = JSON.parse(JSON.stringify(valid));
+      const queryPayload = JSON.parse(JSON.stringify(queryValid));
+      const isQueryInvalid = inv.location === 'query';
 
-      if (inv.fieldName.includes('.') && !inv.fieldName.includes('[]')) {
+      if (isQueryInvalid) {
+        if (inv.value === undefined) {
+          delete queryPayload[inv.fieldName];
+        } else {
+          queryPayload[inv.fieldName] = inv.value;
+        }
+      } else if (inv.fieldName.includes('.') && !inv.fieldName.includes('[]')) {
         const parts = inv.fieldName.split('.');
         let curr: Record<string, any> = payload;
         for (let i = 0; i < parts.length - 1; i++) {
@@ -178,12 +188,13 @@ export class ScenarioAgent {
 
       const isGetOrHead = ['GET', 'HEAD'].includes(endpoint.method.toUpperCase());
       let reqPath = endpoint.path;
-      let reqBody: any = payload;
+      let reqBody: any = isGetOrHead ? undefined : payload;
+      let reqQuery: Record<string, any> | undefined =
+        Object.keys(queryPayload).length > 0 ? queryPayload : undefined;
 
       if (isGetOrHead) {
-        reqBody = undefined;
         const qParams = new URLSearchParams();
-        for (const [k, v] of Object.entries(payload)) {
+        for (const [k, v] of Object.entries(queryPayload)) {
           if (v !== undefined && v !== null) {
             qParams.append(k, String(v));
           }
@@ -192,6 +203,7 @@ export class ScenarioAgent {
         if (qs) {
           reqPath = reqPath.includes('?') ? `${reqPath}&${qs}` : `${reqPath}?${qs}`;
         }
+        reqQuery = undefined;
       }
 
       scenarios.push({
@@ -210,6 +222,7 @@ export class ScenarioAgent {
           method: endpoint.method,
           path: reqPath,
           headers: isGetOrHead ? {} : { 'Content-Type': 'application/json' },
+          ...(reqQuery ? { query: reqQuery } : {}),
           body: reqBody,
         },
         expected: {

@@ -8,8 +8,10 @@ import {
 
 export interface GeneratedData {
   valid: Record<string, any>;
+  queryValid: Record<string, any>;
   invalid: Array<{
     fieldName: string;
+    location?: 'body' | 'query';
     value: any;
     scenarioType: string;
     description: string;
@@ -21,6 +23,8 @@ export class DataAgent {
 
   /**
    * Generate valid and invalid field payloads for an endpoint.
+   * Separates `body` fields into `valid` and `query` fields into `queryValid`
+   * so query parameters are never injected into JSON request bodies.
    */
   generatePayloads(
     fields: BlueprintField[],
@@ -28,6 +32,7 @@ export class DataAgent {
     endpointContext?: { path?: string; method?: string }
   ): GeneratedData {
     const valid: Record<string, any> = {};
+    const queryValid: Record<string, any> = {};
     const invalid: GeneratedData['invalid'] = [];
     const endpointInfo = endpointContext?.path
       ? extractEntityFromEndpointPath(endpointContext.path, endpointContext.method || 'POST')
@@ -39,9 +44,10 @@ export class DataAgent {
       const fieldName = field.name;
       const lower = fieldName.toLowerCase();
       const val = this.generateValidValue(field, lower, endpointInfo);
+      const target = field.location === 'query' ? queryValid : valid;
       if (fieldName.includes('.') && !fieldName.includes('[]')) {
         const parts = fieldName.split('.');
-        let curr: Record<string, any> = valid;
+        let curr: Record<string, any> = target;
         for (let i = 0; i < parts.length - 1; i++) {
           const p = parts[i];
           if (!curr[p] || typeof curr[p] !== 'object' || Array.isArray(curr[p])) {
@@ -51,13 +57,16 @@ export class DataAgent {
         }
         curr[parts[parts.length - 1]] = val;
       } else {
-        valid[fieldName] = val;
+        target[fieldName] = val;
       }
+
+      const loc: 'body' | 'query' = field.location === 'query' ? 'query' : 'body';
 
       // Generate missing required field scenario
       if (field.isRequired) {
         invalid.push({
           fieldName,
+          location: loc,
           value: undefined,
           scenarioType: 'validation_missing',
           description: `Missing required field: ${fieldName}`,
@@ -68,6 +77,7 @@ export class DataAgent {
       if (field.type === 'integer' || field.type === 'number') {
         invalid.push({
           fieldName,
+          location: loc,
           value: 'not_a_number_string',
           scenarioType: 'validation_type',
           description: `Invalid type (string passed to numeric field ${fieldName})`,
@@ -75,6 +85,7 @@ export class DataAgent {
       } else if (field.type === 'boolean') {
         invalid.push({
           fieldName,
+          location: loc,
           value: 12345,
           scenarioType: 'validation_type',
           description: `Invalid type (number passed to boolean field ${fieldName})`,
@@ -86,6 +97,7 @@ export class DataAgent {
         if (rule.type === 'min_length' && typeof rule.value === 'number') {
           invalid.push({
             fieldName,
+            location: loc,
             value: 'a',
             scenarioType: 'validation_boundary',
             description: `Below minimum length (${rule.value} chars) for ${fieldName}`,
@@ -93,6 +105,7 @@ export class DataAgent {
         } else if (rule.type === 'max_length' && typeof rule.value === 'number') {
           invalid.push({
             fieldName,
+            location: loc,
             value: 'x'.repeat(rule.value + 20),
             scenarioType: 'validation_boundary',
             description: `Exceeds maximum length (${rule.value} chars) for ${fieldName}`,
@@ -100,6 +113,7 @@ export class DataAgent {
         } else if (rule.type === 'min_value' && typeof rule.value === 'number') {
           invalid.push({
             fieldName,
+            location: loc,
             value: rule.value - 1,
             scenarioType: 'validation_boundary',
             description: `Below minimum numeric value (${rule.value}) for ${fieldName}`,
@@ -107,6 +121,7 @@ export class DataAgent {
         } else if (rule.type === 'format' && rule.value === 'email') {
           invalid.push({
             fieldName,
+            location: loc,
             value: 'invalid-email-format-without-at',
             scenarioType: 'validation_format',
             description: `Malformed email format for ${fieldName}`,
@@ -115,7 +130,7 @@ export class DataAgent {
       }
     }
 
-    return { valid, invalid };
+    return { valid, queryValid, invalid };
   }
 
   private generateValidValue(

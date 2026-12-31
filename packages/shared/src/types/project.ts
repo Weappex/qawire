@@ -69,6 +69,7 @@ export interface ProjectPersona {
 }
 
 export interface ProjectConfig {
+  codebasePath?: string | null;
   timeout?: number;
   retries?: number;
   rateLimit?: number;

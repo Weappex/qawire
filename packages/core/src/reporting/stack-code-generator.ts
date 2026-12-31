@@ -194,6 +194,21 @@ export class StackCodeGenerator {
     const model = dataModels.find((m) => m.controller === screen.controller);
 
     if (stack === 'flutter') {
+      const extractPathParams = (routePath: string): string[] => {
+        const params: string[] = [];
+        const re = /\{([^}]+)\}|:([a-zA-Z_][a-zA-Z0-9_]*)/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(routePath)) !== null) {
+          const p = (m[1] || m[2] || '').trim();
+          if (p && !params.includes(p)) params.push(p);
+        }
+        return params;
+      };
+      const interpolateDartPath = (routePath: string): string =>
+        routePath
+          .replace(/\{([^}]+)\}/g, (_, p) => `$${String(p).trim()}`)
+          .replace(/:([a-zA-Z_][a-zA-Z0-9_]*)/g, (_, p) => `$${p}`);
+
       const snake = toSnakeCase(screen.title || screen.controller);
       const lines: string[] = [
         "import 'package:dio/dio.dart';",
@@ -207,10 +222,15 @@ export class StackCodeGenerator {
       lines.push('  final Dio _dio;');
       lines.push(`  ${pascal}Repository(this._dio);`);
       if (primaryLoad && primaryLoad.readiness !== 'blocked') {
+        const pathParams = extractPathParams(primaryLoad.path);
+        const dartArgs = [
+          ...pathParams.map((p) => `String ${sanitizeIdentifier(p)}`),
+          '{Map<String, dynamic>? query}',
+        ].join(', ');
         lines.push(
           '',
-          `  Future<dynamic> fetch${pascal}({Map<String, dynamic>? query}) async {`,
-          `    final res = await _dio.get('${cleanBase}${primaryLoad.path}', queryParameters: query);`,
+          `  Future<dynamic> fetch${pascal}(${dartArgs}) async {`,
+          `    final res = await _dio.get('${cleanBase}${interpolateDartPath(primaryLoad.path)}', queryParameters: query);`,
           '    return res.data;',
           '  }'
         );
@@ -219,11 +239,16 @@ export class StackCodeGenerator {
         const fn = toCamelCase(act.label);
         const dioMethod = act.method.toLowerCase();
         const needsBody = ['post', 'put', 'patch'].includes(dioMethod);
+        const pathParams = extractPathParams(act.path);
+        const dartArgs = [
+          ...pathParams.map((p) => `String ${sanitizeIdentifier(p)}`),
+          ...(needsBody ? ['Map<String, dynamic> payload'] : []),
+        ].join(', ');
         lines.push(
           '',
           `  // Button: ${act.label} (${act.allowedPersonas.join(', ') || 'authenticated'})`,
-          `  Future<dynamic> ${fn}(${needsBody ? 'Map<String, dynamic> payload' : ''}) async {`,
-          `    final res = await _dio.${dioMethod}('${cleanBase}${act.path}'${needsBody ? ', data: payload' : ''});`,
+          `  Future<dynamic> ${fn}(${dartArgs}) async {`,
+          `    final res = await _dio.${dioMethod}('${cleanBase}${interpolateDartPath(act.path)}'${needsBody ? ', data: payload' : ''});`,
           '    return res.data;',
           '  }'
         );

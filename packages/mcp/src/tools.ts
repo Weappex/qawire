@@ -512,7 +512,7 @@ export const QAWIRE_TOOLS = [
   {
     name: 'qawire_import_blueprint',
     description:
-      'Import an Qawire Blueprint (endpoints, fields, validations, and initial scenarios) directly extracted from codebase analysis',
+      'Import a Qawire Blueprint (endpoints, fields, validations, and initial scenarios) directly extracted from codebase analysis',
     inputSchema: {
       type: 'object',
       properties: {

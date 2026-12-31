@@ -213,28 +213,138 @@ export class FlowAgent {
       });
     }
 
-    // 2. Resource CRUD Lifecycles for major domain groups
+    // 2. Resource CRUD Lifecycles for major domain groups (strict same-prefix matching)
+    const isParamSegment = (seg: string) =>
+      /^\{[^}]+\}$/.test(seg) || (seg.startsWith(':') && seg.length > 1);
+
+    const extractResourceBasePath = (rawPath: string): string => {
+      const clean = String(rawPath || '').split('?')[0].replace(/\/+$/, '');
+      const segments = clean.split('/').filter(Boolean);
+      const staticPrefix: string[] = [];
+      for (const seg of segments) {
+        if (isParamSegment(seg)) break;
+        staticPrefix.push(seg.toLowerCase());
+      }
+      return `/${staticPrefix.join('/')}`;
+    };
+
+    const pickMatchingDetailEndpoint = (
+      basePath: string,
+      candidates: BlueprintEndpoint[]
+    ): BlueprintEndpoint | undefined => {
+      const prefix = basePath === '/' ? '/' : `${basePath}/`;
+      const exactSingleParam: BlueprintEndpoint[] = [];
+      const deeperSamePrefix: BlueprintEndpoint[] = [];
+
+      for (const ep of candidates) {
+        const clean = String(ep.path || '').split('?')[0].replace(/\/+$/, '');
+        if (!clean.toLowerCase().startsWith(prefix)) continue;
+        const remainder = clean.slice(prefix.length).split('/').filter(Boolean);
+        if (remainder.length === 0 || !isParamSegment(remainder[0])) continue;
+        if (remainder.length === 1) {
+          exactSingleParam.push(ep);
+        } else {
+          // Allow sub-actions only when they don't introduce another unrelated param
+          const extraHasParam = remainder.slice(1).some(isParamSegment);
+          if (!extraHasParam) deeperSamePrefix.push(ep);
+        }
+      }
+
+      return exactSingleParam[0] || deeperSamePrefix[0];
+    };
+
     for (const group of groups) {
       if (group.isAuthResource) continue;
 
       const groupEndpoints = group.endpoints;
-      const postEp = groupEndpoints.find((e) => e.method === 'POST' && !e.path.includes('{'));
-      const getDetailEp = groupEndpoints.find((e) => e.method === 'GET' && e.path.includes('{'));
-      const updateEp = groupEndpoints.find((e) => (e.method === 'PUT' || e.method === 'PATCH') && e.path.includes('{'));
-      const deleteEp = groupEndpoints.find((e) => e.method === 'DELETE' && e.path.includes('{'));
+      const postCandidates = groupEndpoints.filter((e) => e.method === 'POST' && !e.path.includes('{'));
+      const getCandidates = groupEndpoints.filter((e) => e.method === 'GET' && e.path.includes('{'));
+      const updateCandidates = groupEndpoints.filter(
+        (e) => (e.method === 'PUT' || e.method === 'PATCH') && e.path.includes('{')
+      );
+      const deleteCandidates = groupEndpoints.filter((e) => e.method === 'DELETE' && e.path.includes('{'));
 
-      const stepPaths: Array<{ path: string; method: string; action: string }> = [];
+      let bestSteps: Array<{ path: string; method: string; action: string }> = [];
 
-      if (postEp) stepPaths.push({ path: postEp.path, method: postEp.method, action: `Create ${group.name}` });
-      if (getDetailEp) stepPaths.push({ path: getDetailEp.path, method: getDetailEp.method, action: `Fetch ${group.name} details by ID` });
-      if (updateEp) stepPaths.push({ path: updateEp.path, method: updateEp.method, action: `Update ${group.name}` });
-      if (deleteEp) stepPaths.push({ path: deleteEp.path, method: deleteEp.method, action: `Delete ${group.name}` });
+      if (postCandidates.length > 0) {
+        for (const postEp of postCandidates) {
+          const basePath = extractResourceBasePath(postEp.path);
+          const getDetailEp = pickMatchingDetailEndpoint(basePath, getCandidates);
+          const updateEp = pickMatchingDetailEndpoint(basePath, updateCandidates);
+          const deleteEp = pickMatchingDetailEndpoint(basePath, deleteCandidates);
 
-      if (stepPaths.length >= 2) {
+          const candidateSteps: Array<{ path: string; method: string; action: string }> = [
+            { path: postEp.path, method: postEp.method, action: `Create ${group.name}` },
+          ];
+          if (getDetailEp) {
+            candidateSteps.push({
+              path: getDetailEp.path,
+              method: getDetailEp.method,
+              action: `Fetch ${group.name} details by ID`,
+            });
+          }
+          if (updateEp) {
+            candidateSteps.push({
+              path: updateEp.path,
+              method: updateEp.method,
+              action: `Update ${group.name}`,
+            });
+          }
+          if (deleteEp) {
+            candidateSteps.push({
+              path: deleteEp.path,
+              method: deleteEp.method,
+              action: `Delete ${group.name}`,
+            });
+          }
+          if (candidateSteps.length > bestSteps.length) {
+            bestSteps = candidateSteps;
+          }
+        }
+      } else {
+        // No POST endpoint: group parameterized endpoints by shared resource base path
+        const bases = new Set<string>([
+          ...getCandidates.map((e) => extractResourceBasePath(e.path)),
+          ...updateCandidates.map((e) => extractResourceBasePath(e.path)),
+          ...deleteCandidates.map((e) => extractResourceBasePath(e.path)),
+        ]);
+        for (const basePath of bases) {
+          const getDetailEp = pickMatchingDetailEndpoint(basePath, getCandidates);
+          const updateEp = pickMatchingDetailEndpoint(basePath, updateCandidates);
+          const deleteEp = pickMatchingDetailEndpoint(basePath, deleteCandidates);
+          const candidateSteps: Array<{ path: string; method: string; action: string }> = [];
+          if (getDetailEp) {
+            candidateSteps.push({
+              path: getDetailEp.path,
+              method: getDetailEp.method,
+              action: `Fetch ${group.name} details by ID`,
+            });
+          }
+          if (updateEp) {
+            candidateSteps.push({
+              path: updateEp.path,
+              method: updateEp.method,
+              action: `Update ${group.name}`,
+            });
+          }
+          if (deleteEp) {
+            candidateSteps.push({
+              path: deleteEp.path,
+              method: deleteEp.method,
+              action: `Delete ${group.name}`,
+            });
+          }
+          if (candidateSteps.length > bestSteps.length) {
+            bestSteps = candidateSteps;
+          }
+        }
+      }
+
+      if (bestSteps.length >= 2) {
         flows.push({
           name: `${group.name} Complete Lifecycle Flow`,
           description: `Full state creation, verification, mutation, and teardown for ${group.name}`,
-          stepPaths,
+          stepPaths: bestSteps,
         });
       }
     }
@@ -400,7 +510,16 @@ export class FlowAgent {
             body: finalBody,
           },
           expected: {
-            statusCode: stepExpected.statusCode || step.expectedStatus || (ep.method === 'POST' ? 201 : 200),
+            statusCode:
+              stepExpected.statusCode ??
+              (Array.isArray(stepExpected.statusCodes) && stepExpected.statusCodes.length > 0
+                ? stepExpected.statusCodes[0]
+                : undefined) ??
+              (Array.isArray(stepExpected.statusCodeRange) && stepExpected.statusCodeRange.length > 0
+                ? stepExpected.statusCodeRange[0]
+                : undefined) ??
+              step.expectedStatus ??
+              (ep.method === 'POST' ? 201 : 200),
             statusCodes: stepExpected.statusCodes ?? undefined,
             statusCodeRange:
               stepExpected.statusCodeRange !== undefined

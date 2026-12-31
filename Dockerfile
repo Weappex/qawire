@@ -10,6 +10,7 @@ COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 COPY packages/cli/package.json packages/cli/
 COPY packages/mcp/package.json packages/mcp/
+COPY packages/sdk/package.json packages/sdk/
 
 RUN pnpm install --frozen-lockfile
 
@@ -21,7 +22,7 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 
 LABEL org.opencontainers.image.source="https://github.com/Weappex/qawire" \
-      org.opencontainers.image.description="Local-first REST, gRPC, WebSocket/SignalR & Load Testing platform with 37 Zero-LLM MCP tools" \
+      org.opencontainers.image.description="Local-first REST, gRPC, WebSocket/SignalR & Load Testing platform with 47 Zero-LLM MCP tools" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 
 ENV NODE_ENV=production \
@@ -44,6 +45,8 @@ COPY --from=builder /app/packages/cli/dist packages/cli/dist
 COPY --from=builder /app/packages/cli/package.json packages/cli/
 COPY --from=builder /app/packages/mcp/dist packages/mcp/dist
 COPY --from=builder /app/packages/mcp/package.json packages/mcp/
+COPY --from=builder /app/packages/sdk/dist packages/sdk/dist
+COPY --from=builder /app/packages/sdk/package.json packages/sdk/
 COPY --from=builder /app/packages/web/.next packages/web/.next
 COPY --from=builder /app/packages/web/next.config.mjs packages/web/
 COPY --from=builder /app/packages/web/package.json packages/web/

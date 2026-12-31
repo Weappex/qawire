@@ -386,6 +386,15 @@ export async function replaceProjectAnalysisSafely(
     where: and(eq(testScenarios.projectId, projectId), eq(testScenarios.enabled, true)),
   });
 
+  // Sync per-endpoint scenario_count column in SQLite
+  await sqliteClient.execute({
+    sql: `UPDATE endpoints SET scenario_count = (
+            SELECT COUNT(*) FROM test_scenarios
+            WHERE test_scenarios.endpoint_id = endpoints.id AND test_scenarios.enabled = 1
+          ) WHERE project_id = ?`,
+    args: [projectId],
+  });
+
   return {
     savedFlows,
     savedScenarios,

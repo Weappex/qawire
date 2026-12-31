@@ -66,6 +66,7 @@ export const ProjectPersonaSchema = z.object({
 });
 
 export const ProjectConfigSchema = z.object({
+  codebasePath: z.string().nullable().optional(),
   timeout: z.number().positive().optional(),
   retries: z.number().min(0).optional(),
   rateLimit: z.number().positive().optional(),
@@ -90,6 +91,7 @@ export const CreateProjectSchema = z.object({
   baseUrl: z.string().url('Base URL must be a valid URL'),
   sourceType: z.enum(['url', 'openapi', 'postman', 'graphql', 'code', 'blueprint', 'natural_language']).default('url'),
   sourceValue: z.string().nullable().optional(),
+  codebasePath: z.string().nullable().optional(),
   authConfig: AuthConfigSchema.optional(),
   domain: z.enum(['ecommerce', 'saas', 'social', 'banking', 'healthcare', 'cms', 'education', 'logistics', 'custom']).nullable().optional(),
   config: ProjectConfigSchema.optional(),

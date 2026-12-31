@@ -14,9 +14,23 @@ export class ProjectService {
     const id = createId('prj');
     const now = new Date().toISOString();
 
+    const rawCreateCodebase =
+      typeof data.codebasePath === 'string' && data.codebasePath.trim()
+        ? data.codebasePath.trim()
+        : typeof data.config?.codebasePath === 'string' && data.config.codebasePath.trim()
+          ? data.config.codebasePath.trim()
+          : undefined;
+    const normalizedConfig =
+      data.config || rawCreateCodebase
+        ? {
+            ...(data.config || {}),
+            ...(rawCreateCodebase ? { codebasePath: rawCreateCodebase } : {}),
+          }
+        : null;
+
     const encrypted = encryptProjectSecrets({
       authConfig: data.authConfig || null,
-      config: data.config || null,
+      config: normalizedConfig,
     });
 
     const newProject = {
@@ -120,10 +134,21 @@ export class ProjectService {
       }).authConfig;
     }
     if (data.domain !== undefined) updateData.domain = data.domain;
-    if (data.config !== undefined) {
+    const hasTopCodebase = data.codebasePath !== undefined;
+    if (data.config !== undefined || hasTopCodebase) {
+      const incomingConfig = data.config === null ? {} : { ...(data.config || {}) };
+      if (hasTopCodebase) {
+        if (typeof data.codebasePath === 'string' && data.codebasePath.trim()) {
+          incomingConfig.codebasePath = data.codebasePath.trim();
+        } else {
+          incomingConfig.codebasePath = null;
+        }
+      } else if (typeof incomingConfig.codebasePath === 'string') {
+        incomingConfig.codebasePath = incomingConfig.codebasePath.trim() || null;
+      }
       updateData.config = encryptProjectSecrets({
         config: mergeProjectConfigPreservingSecrets(
-          data.config,
+          incomingConfig,
           (existing as any).config
         ),
       }).config;

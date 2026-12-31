@@ -3,6 +3,7 @@ import { db } from '../db/index.js';
 import { projects } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { AgentOrchestrator } from '@qawire/core';
+import { resolveControllerName } from '@qawire/shared';
 import {
   getActiveLLMConfig,
   buildProjectBlueprint,
@@ -41,31 +42,56 @@ export const analyzeRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
+      const normalizeCtrl = (v: string) =>
+        String(v || '').trim().toLowerCase().replace(/controller$/i, '');
+
       const controllerFilters = Array.isArray(req.body?.controllerFilter)
-        ? req.body!.controllerFilter.map((c) => String(c).trim().toLowerCase()).filter(Boolean)
+        ? req.body!.controllerFilter.map(normalizeCtrl).filter(Boolean)
         : [];
       const endpointFilter = req.body?.endpointFilter
         ? String(req.body.endpointFilter).trim().toLowerCase()
         : '';
 
-      const scopedEndpoints = blueprint.endpoints.filter((ep) => {
+      const getEndpointCtrlTokens = (ep: (typeof blueprint.endpoints)[number]): string[] => {
+        const tokens = new Set<string>();
+        const resolvedCtrl = normalizeCtrl(resolveControllerName(ep as any));
+        if (resolvedCtrl) tokens.add(resolvedCtrl);
+        if (Array.isArray(ep.tags)) {
+          for (const t of ep.tags) {
+            const norm = normalizeCtrl(String(t));
+            if (norm) tokens.add(norm);
+          }
+        }
+        return Array.from(tokens);
+      };
+
+      const matchesEndpointFilter = (ep: (typeof blueprint.endpoints)[number]): boolean => {
+        if (!endpointFilter) return true;
         const haystacks = [
           ep.path.toLowerCase(),
           (ep.summary || '').toLowerCase(),
           ...(Array.isArray(ep.tags) ? ep.tags.map((t) => String(t).toLowerCase()) : []),
         ];
-        if (controllerFilters.length > 0) {
-          const matchesController = controllerFilters.some((cf) =>
-            haystacks.some((h) => h.includes(cf))
-          );
-          if (!matchesController) return false;
-        }
-        if (endpointFilter) {
-          const matchesEndpoint = haystacks.some((h) => h.includes(endpointFilter));
-          if (!matchesEndpoint) return false;
-        }
-        return true;
-      });
+        return haystacks.some((h) => h.includes(endpointFilter));
+      };
+
+      let scopedEndpoints = blueprint.endpoints;
+      if (controllerFilters.length > 0) {
+        const exactMatches = blueprint.endpoints.filter((ep) => {
+          const ctrlTokens = getEndpointCtrlTokens(ep);
+          return ctrlTokens.some((t) => controllerFilters.includes(t));
+        });
+        scopedEndpoints =
+          exactMatches.length > 0
+            ? exactMatches
+            : blueprint.endpoints.filter((ep) => {
+                const ctrlTokens = getEndpointCtrlTokens(ep);
+                return controllerFilters.some((cf) =>
+                  ctrlTokens.some((t) => t.includes(cf))
+                );
+              });
+      }
+      scopedEndpoints = scopedEndpoints.filter(matchesEndpointFilter);
 
       if (scopedEndpoints.length === 0) {
         return reply.status(400).send({

@@ -35,6 +35,7 @@ export interface RefineResult {
   runId: string;
   totalFailuresAnalyzed: number;
   scenariosRefined: number;
+  schemasLearned?: number;
   fieldsUpdated: number;
   findings: RefineFinding[];
 }
@@ -147,6 +148,8 @@ export class RefineAgent {
   } {
     const findings: RefineFinding[] = [];
     const updatedScenariosMap = new Map<string, TestScenario>();
+    const failedPatchedIds = new Set<string>();
+    const schemasLearnedIds = new Set<string>();
     let totalFieldsUpdated = 0;
 
     // Index scenarios by ID
@@ -1032,7 +1035,25 @@ export class RefineAgent {
           }
 
           if (failedTypes.length > 0 && Array.isArray(scenario.expected?.fieldTypes)) {
-            const nextTypes = scenario.expected.fieldTypes.map((ft) => {
+            const findEmptyArrayParentPath = (missingPath: string): string | null => {
+              let searchFrom = 0;
+              while (searchFrom < missingPath.length) {
+                const idx = missingPath.indexOf('[0]', searchFrom);
+                if (idx === -1) break;
+                const parentPath = missingPath.slice(0, idx);
+                if (parentPath) {
+                  const parentVal =
+                    parentPath === '$' ? respBody : extractJsonPath(respBody, parentPath);
+                  if (Array.isArray(parentVal) && parentVal.length === 0) {
+                    return parentPath;
+                  }
+                }
+                searchFrom = idx + 3;
+              }
+              return null;
+            };
+
+            const nextTypesRaw = scenario.expected.fieldTypes.map((ft) => {
               const curVal = extractJsonPath(respBody, ft.path);
               if (curVal === undefined) {
                 const replacement = findBestReplacementPath(ft.path, ft.expectedType === 'array');
@@ -1043,6 +1064,14 @@ export class RefineAgent {
                     ...ft,
                     path: replacement,
                     expectedType: obs ? obs.expectedType : ft.expectedType,
+                  };
+                }
+                const emptyArrParent = findEmptyArrayParentPath(ft.path);
+                if (emptyArrParent) {
+                  healedAssertions++;
+                  return {
+                    path: emptyArrParent,
+                    expectedType: 'array' as const,
                   };
                 }
               } else {
@@ -1056,6 +1085,13 @@ export class RefineAgent {
             });
 
             if (healedAssertions > 0) {
+              const seen = new Set<string>();
+              const nextTypes = nextTypesRaw.filter((ft) => {
+                const key = `${ft.path}::${ft.expectedType}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              });
               scenario.expected = { ...scenario.expected, fieldTypes: nextTypes };
             }
           }
@@ -1072,6 +1108,7 @@ export class RefineAgent {
       if (scenarioModified) {
         scenario.updatedAt = new Date().toISOString();
         updatedScenariosMap.set(scenario.id, scenario);
+        failedPatchedIds.add(scenario.id);
         findings.push(finding);
       }
     }
@@ -1103,6 +1140,7 @@ export class RefineAgent {
       };
       sc.updatedAt = new Date().toISOString();
       updatedScenariosMap.set(sc.id, sc);
+      schemasLearnedIds.add(sc.id);
       findings.push({
         scenarioId: sc.id,
         scenarioName: sc.name,
@@ -1120,7 +1158,8 @@ export class RefineAgent {
       result: {
         runId,
         totalFailuresAnalyzed: failedResults.length,
-        scenariosRefined: updatedScenariosList.length,
+        scenariosRefined: failedPatchedIds.size,
+        schemasLearned: schemasLearnedIds.size,
         fieldsUpdated: totalFieldsUpdated,
         findings,
       },

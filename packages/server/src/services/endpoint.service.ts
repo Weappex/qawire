@@ -69,7 +69,21 @@ export class EndpointService {
       );
     }
 
-    return filtered as unknown as Endpoint[];
+    const scCountsRes = await sqliteClient.execute({
+      sql: 'SELECT endpoint_id, COUNT(*) AS cnt FROM test_scenarios WHERE project_id = ? AND enabled = 1 GROUP BY endpoint_id',
+      args: [projectId],
+    });
+    const liveCounts = new Map<string, number>();
+    for (const r of scCountsRes.rows as any[]) {
+      const epId = String(r.endpoint_id ?? r[0] ?? '');
+      const cnt = Number(r.cnt ?? r[1] ?? 0);
+      if (epId) liveCounts.set(epId, cnt);
+    }
+
+    return filtered.map((ep) => ({
+      ...ep,
+      scenarioCount: liveCounts.get(ep.id) ?? ep.scenarioCount ?? 0,
+    })) as unknown as Endpoint[];
   }
 
   async getById(projectId: string, endpointId: string): Promise<any | null> {
@@ -90,8 +104,20 @@ export class EndpointService {
       .from(validationRules)
       .where(eq(validationRules.endpointId, endpointId));
 
+    const scCountRows = await db
+      .select({ value: count() })
+      .from(testScenarios)
+      .where(
+        and(
+          eq(testScenarios.projectId, projectId),
+          eq(testScenarios.endpointId, endpointId),
+          eq(testScenarios.enabled, true)
+        )
+      );
+
     return {
       ...endpoint,
+      scenarioCount: Number(scCountRows[0]?.value ?? endpoint.scenarioCount ?? 0),
       fields: fieldRows.map((f) => ({
         ...f,
         validations: valRows.filter((v) => v.fieldId === f.id),

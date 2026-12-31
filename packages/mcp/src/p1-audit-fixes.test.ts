@@ -21,7 +21,10 @@ describe('P1 Audit Fixes (#1, #6) — @qawire/mcp', () => {
     const client = new QawireApiClient({ baseUrl: 'http://localhost:4700/' });
     expect(client.getBaseUrl()).toBe('http://localhost:4700');
 
-    const src = fs.readFileSync(path.join(process.cwd(), 'src/index.ts'), 'utf8');
+    const src =
+      fs.readFileSync(path.join(process.cwd(), 'src/index.ts'), 'utf8') +
+      '\n' +
+      fs.readFileSync(path.join(process.cwd(), 'src/full-handler.ts'), 'utf8');
     expect(src).not.toContain('http://localhost:3000');
     expect(src).toContain('result.endpointsSaved ?? result.endpointsFound');
     expect(src).toContain('client.getBaseUrl()');

@@ -179,14 +179,24 @@ async function persistFlowStepsAndScenarios(params: {
       raw.outputCapture !== undefined
         ? raw.outputCapture
         : (sourceSc?.producesState as Record<string, string>) || {};
+    const inferredExpectedStatus =
+      raw.expected?.statusCode ??
+      (Array.isArray(raw.expected?.statusCodes) && raw.expected.statusCodes.length > 0
+        ? raw.expected.statusCodes[0]
+        : undefined) ??
+      (Array.isArray(raw.expected?.statusCodeRange) && raw.expected.statusCodeRange.length > 0
+        ? raw.expected.statusCodeRange[0]
+        : undefined) ??
+      raw.expectedStatus ??
+      sourceExp.statusCode ??
+      (Array.isArray(sourceExp.statusCodes) && sourceExp.statusCodes.length > 0
+        ? sourceExp.statusCodes[0]
+        : undefined) ??
+      (resolvedMethod === 'POST' ? 201 : 200);
     const resolvedExpected: Record<string, any> = {
-      statusCode:
-        raw.expected?.statusCode ??
-        raw.expectedStatus ??
-        sourceExp.statusCode ??
-        (resolvedMethod === 'POST' ? 201 : 200),
       ...(sourceExp || {}),
       ...(raw.expected || {}),
+      statusCode: inferredExpectedStatus,
     };
     const actionLabel =
       raw.action?.trim() ||

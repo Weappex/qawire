@@ -12,7 +12,10 @@ import {
 function mapCSharpType(rawType: string): { type: BlueprintField['type']; format?: BlueprintField['format'] } {
   const clean = rawType.replace(/\?$/, '').trim();
   const lower = clean.toLowerCase();
-  if (/^(?:list|ienumerable|icollection|ireadonlylist|hashset)<.+>$/i.test(clean) || clean.endsWith('[]')) {
+  if (/^(?:i?(?:readonly)?dictionary|concurrentdictionary)<.+>$/i.test(clean)) {
+    return { type: 'object' };
+  }
+  if (/^(?:list|ienumerable|icollection|ireadonlylist|ireadonlycollection|ilist|hashset)<.+>$/i.test(clean) || clean.endsWith('[]')) {
     return { type: 'array' };
   }
   if (lower === 'int' || lower === 'long' || lower === 'short' || lower === 'byte' || lower === 'int32' || lower === 'int64') {
@@ -37,6 +40,28 @@ function mapCSharpType(rawType: string): { type: BlueprintField['type']; format?
     return { type: 'string' };
   }
   return { type: 'string' };
+}
+
+function extractGenericTypeArgs(rawType: string): string[] {
+  const clean = rawType.replace(/\?$/, '').trim();
+  const lt = clean.indexOf('<');
+  const gt = clean.lastIndexOf('>');
+  if (lt === -1 || gt <= lt) return [];
+  return splitTopLevelCommas(clean.slice(lt + 1, gt));
+}
+
+function unwrapCollectionElementType(rawType: string): string | null {
+  const clean = rawType.replace(/\?$/, '').trim();
+  if (clean.endsWith('[]')) return clean.slice(0, -2).trim();
+  const m = clean.match(/^(?:list|ienumerable|icollection|ireadonlylist|ireadonlycollection|ilist|hashset)<([\s\S]+)>$/i);
+  return m ? m[1].trim() : null;
+}
+
+function unwrapDictionaryValueType(rawType: string): string | null {
+  const clean = rawType.replace(/\?$/, '').trim();
+  if (!/^(?:i?(?:readonly)?dictionary|concurrentdictionary)<[\s\S]+>$/i.test(clean)) return null;
+  const args = extractGenericTypeArgs(clean);
+  return args.length >= 2 ? args[1].trim() : null;
 }
 
 function toCamelCase(name: string): string {
@@ -279,15 +304,22 @@ function parseDataAnnotationValidations(attrBlock: string): {
   };
 }
 
-function parseAutoPropertiesFromBody(classBody: string): BlueprintField[] {
-  const fields: BlueprintField[] = [];
+type DtoFieldWithMeta = BlueprintField & { _rawType?: string };
+
+interface IndexedDtoRegistry {
+  fieldsByName: Map<string, BlueprintField[]>;
+  rawByName: Map<string, { typeParams: string[]; fields: DtoFieldWithMeta[] }>;
+}
+
+function parseAutoPropertiesFromBody(classBody: string): DtoFieldWithMeta[] {
+  const fields: DtoFieldWithMeta[] = [];
   const seen = new Set<string>();
   const propRegex =
-    /((?:\[[^\]]+\]\s*)*)public\s+(?:required\s+|virtual\s+|override\s+|new\s+)?([\w<>?.\[\]]+)\s+(\w+)\s*\{\s*get\s*;/g;
+    /((?:\[[^\]]+\]\s*)*)public\s+(?:required\s+|virtual\s+|override\s+|new\s+)?([\w<>?.\[\],\s]+?)\s+(\w+)\s*\{\s*get\s*;/g;
   let pm: RegExpExecArray | null;
   while ((pm = propRegex.exec(classBody)) !== null) {
     const attrBlock = pm[1] || '';
-    const rawType = pm[2];
+    const rawType = pm[2].trim();
     const rawName = pm[3];
     if (seen.has(rawName.toLowerCase())) continue;
     seen.add(rawName.toLowerCase());
@@ -320,24 +352,157 @@ function parseAutoPropertiesFromBody(classBody: string): BlueprintField[] {
       ...(ann.maximum !== undefined ? { maximum: ann.maximum } : {}),
       ...(ann.pattern !== undefined ? { pattern: ann.pattern } : {}),
       validations,
+      _rawType: rawType,
     });
   }
   return fields;
 }
 
 function normalizeSimpleTypeName(raw: string): string {
-  const clean = raw.replace(/\?$/, '').replace(/<[^>]*>/g, '').trim();
+  const clean = raw.replace(/\?$/, '').replace(/<[\s\S]*>/g, '').trim();
   return clean.includes('.') ? clean.split('.').pop()! : clean;
 }
 
-function buildSchemaFromDtoFields(fields: BlueprintField[]): Record<string, any> {
+function substituteTypeParams(rawType: string, bindings: Map<string, string>): string {
+  if (bindings.size === 0) return rawType;
+  return rawType.replace(/\b([A-Za-z_]\w*)\b/g, (m) => bindings.get(m) ?? m);
+}
+
+function stripMeta(field: DtoFieldWithMeta): BlueprintField {
+  const { _rawType: _ignore, ...clean } = field;
+  return clean;
+}
+
+function expandNestedDtoFields(
+  fields: DtoFieldWithMeta[],
+  registry: IndexedDtoRegistry,
+  prefix = '',
+  depth = 0,
+  visited = new Set<string>(),
+  maxDepth = 3
+): BlueprintField[] {
+  const out: BlueprintField[] = [];
+  for (const f of fields) {
+    const rawType = f._rawType || '';
+    const fullName = prefix ? `${prefix}.${f.name}` : f.name;
+    const baseClean = stripMeta(f);
+    baseClean.name = fullName;
+
+    if (depth < maxDepth && rawType) {
+      const elemType = unwrapCollectionElementType(rawType);
+      const dictValType = unwrapDictionaryValueType(rawType);
+
+      if (elemType) {
+        const elemSimple = normalizeSimpleTypeName(elemType);
+        const elemEntry = registry.rawByName.get(elemSimple);
+        if (elemEntry && elemEntry.fields.length > 0 && !visited.has(elemSimple)) {
+          out.push(baseClean);
+          const nextVisited = new Set(visited);
+          nextVisited.add(elemSimple);
+          out.push(
+            ...expandNestedDtoFields(
+              elemEntry.fields,
+              registry,
+              `${fullName}[]`,
+              depth + 1,
+              nextVisited,
+              maxDepth
+            )
+          );
+          continue;
+        }
+      } else if (dictValType) {
+        // Keep Dictionary<K, V> as a single object field (don't flatten dynamic keys)
+        out.push({ ...baseClean, type: 'object' });
+        continue;
+      } else if (!isPrimitiveOrFrameworkType(rawType)) {
+        const nestedSimple = normalizeSimpleTypeName(rawType);
+        const nestedEntry = registry.rawByName.get(nestedSimple);
+        if (nestedEntry && nestedEntry.fields.length > 0 && !visited.has(nestedSimple)) {
+          out.push({ ...baseClean, type: 'object' });
+          const nextVisited = new Set(visited);
+          nextVisited.add(nestedSimple);
+          out.push(
+            ...expandNestedDtoFields(
+              nestedEntry.fields,
+              registry,
+              fullName,
+              depth + 1,
+              nextVisited,
+              maxDepth
+            )
+          );
+          continue;
+        }
+      }
+    }
+
+    out.push(baseClean);
+  }
+  return out;
+}
+
+function buildSchemaFromRawType(
+  rawType: string,
+  registry: IndexedDtoRegistry,
+  depth = 0,
+  visited = new Set<string>(),
+  maxDepth = 3
+): Record<string, any> | undefined {
+  if (depth > maxDepth) return undefined;
+  let clean = rawType.replace(/\?$/, '').trim();
+  // Unwrap Task<T> / ValueTask<T> / ActionResult<T>
+  const outerWrap = clean.match(/^(?:Task|ValueTask|ActionResult|IActionResult)<([\s\S]+)>$/i);
+  if (outerWrap) {
+    clean = outerWrap[1].trim();
+  }
+
+  const elemType = unwrapCollectionElementType(clean);
+  if (elemType) {
+    const itemSchema = buildSchemaFromRawType(elemType, registry, depth + 1, visited, maxDepth);
+    return {
+      type: 'array',
+      ...(itemSchema ? { items: itemSchema } : {}),
+    };
+  }
+
+  const dictValType = unwrapDictionaryValueType(clean);
+  if (dictValType) {
+    const valSchema = buildSchemaFromRawType(dictValType, registry, depth + 1, visited, maxDepth);
+    return {
+      type: 'object',
+      additionalProperties: valSchema || true,
+    };
+  }
+
+  if (isPrimitiveOrFrameworkType(clean)) {
+    const mapped = mapCSharpType(clean);
+    return { type: mapped.type, ...(mapped.format ? { format: mapped.format } : {}) };
+  }
+
+  const simple = normalizeSimpleTypeName(clean);
+  const entry = registry.rawByName.get(simple);
+  if (!entry || visited.has(simple)) return undefined;
+
+  const typeArgs = extractGenericTypeArgs(clean);
+  const bindings = new Map<string, string>();
+  entry.typeParams.forEach((tp, idx) => {
+    if (typeArgs[idx]) bindings.set(tp, typeArgs[idx]);
+  });
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(simple);
+
   const properties: Record<string, any> = {};
   const required: string[] = [];
-  for (const f of fields) {
-    properties[f.name] = {
-      type: f.type,
-      ...(f.format ? { format: f.format } : {}),
-    };
+  for (const f of entry.fields) {
+    const resolvedFieldType = substituteTypeParams(f._rawType || f.type, bindings);
+    const propSchema =
+      buildSchemaFromRawType(resolvedFieldType, registry, depth + 1, nextVisited, maxDepth) || {
+        type: f.type,
+        ...(f.format ? { format: f.format } : {}),
+      };
+    properties[f.name] = propSchema;
     if (f.required || f.isRequired) required.push(f.name);
   }
   return {
@@ -384,21 +549,27 @@ function isPrimitiveOrFrameworkType(rawType: string): boolean {
  * Index C# records, structs, and DTO/Command/Response classes across the project
  * with transitive base-class inheritance and DataAnnotations support.
  */
-function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
-  const rawDtos = new Map<string, { baseType?: string; fields: BlueprintField[] }>();
+function indexCSharpDtos(sources: string[]): IndexedDtoRegistry {
+  const rawDtos = new Map<string, { baseType?: string; typeParams: string[]; fields: DtoFieldWithMeta[] }>();
 
-  const registerRaw = (name: string, baseType: string | undefined, fields: BlueprintField[]) => {
+  const registerRaw = (
+    name: string,
+    baseType: string | undefined,
+    typeParams: string[],
+    fields: DtoFieldWithMeta[]
+  ) => {
     if (!name) return;
     const prev = rawDtos.get(name);
     if (!prev) {
-      rawDtos.set(name, { baseType, fields });
+      rawDtos.set(name, { baseType, typeParams, fields });
       return;
     }
-    const byName = new Map<string, BlueprintField>();
+    const byName = new Map<string, DtoFieldWithMeta>();
     for (const f of prev.fields) byName.set(f.name.toLowerCase(), f);
     for (const f of fields) byName.set(f.name.toLowerCase(), f);
     rawDtos.set(name, {
       baseType: prev.baseType || baseType,
+      typeParams: prev.typeParams.length > 0 ? prev.typeParams : typeParams,
       fields: Array.from(byName.values()),
     });
   };
@@ -406,10 +577,13 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
   for (const src of sources) {
     // 1. Positional records (with optional inheritance and optional { ... } body properties)
     const recordRegex =
-      /(?:public|internal)\s+(?:sealed\s+|abstract\s+|partial\s+)*record(?:\s+(?:class|struct))?\s+(\w+)(?:\s*<[^>]*>)?\s*\(/g;
+      /(?:public|internal)\s+(?:sealed\s+|abstract\s+|partial\s+)*record(?:\s+(?:class|struct))?\s+(\w+)(?:\s*<([^>]*)>)?\s*\(/g;
     let rm: RegExpExecArray | null;
     while ((rm = recordRegex.exec(src)) !== null) {
       const typeName = rm[1];
+      const typeParams = rm[2]
+        ? rm[2].split(',').map((t) => t.trim()).filter(Boolean)
+        : [];
       const openParen = rm.index + rm[0].length - 1;
       const closeParen = findMatchingParen(src, openParen);
       if (closeParen < 0) continue;
@@ -419,13 +593,13 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
       const baseMatch = afterParen.match(/^\s*:\s*([A-Za-z0-9_.<>]+)/);
       const baseType = baseMatch ? normalizeSimpleTypeName(baseMatch[1]) : undefined;
 
-      const fields: BlueprintField[] = [];
+      const fields: DtoFieldWithMeta[] = [];
       for (const part of splitTopLevelCommas(paramsRaw)) {
         const attrBlock = part.match(/^((?:\[[^\]]+\]\s*)+)/)?.[1] || '';
         const cleaned = part.replace(/\[[^\]]+\]/g, '').trim();
-        const pm = cleaned.match(/^([\w<>?.\[\]]+)\s+(\w+)(?:\s*=\s*([\s\S]+))?$/);
+        const pm = cleaned.match(/^([\w<>?.\[\],\s]+?)\s+(\w+)(?:\s*=\s*([\s\S]+))?$/);
         if (!pm) continue;
-        const rawType = pm[1];
+        const rawType = pm[1].trim();
         const rawName = pm[2];
         const hasDefault = pm[3] !== undefined;
         const isNullable = rawType.endsWith('?');
@@ -454,6 +628,7 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
           ...(ann.maximum !== undefined ? { maximum: ann.maximum } : {}),
           ...(ann.pattern !== undefined ? { pattern: ann.pattern } : {}),
           validations,
+          _rawType: rawType,
         });
       }
 
@@ -466,20 +641,23 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
       }
 
       if (fields.length > 0 || baseType) {
-        registerRaw(typeName, baseType, fields);
+        registerRaw(typeName, baseType, typeParams, fields);
       }
     }
 
     // 2. Non-positional records, structs, and classes (all public/internal DTO-capable types)
     const classRegex =
-      /(?:public|internal)\s+(?:sealed\s+|abstract\s+|partial\s+)*(?:class|struct|record(?:\s+(?:class|struct))?)\s+(\w+)(?:\s*<[^>]*>)?\s*(?::\s*([^{;]+))?\{/g;
+      /(?:public|internal)\s+(?:sealed\s+|abstract\s+|partial\s+)*(?:class|struct|record(?:\s+(?:class|struct))?)\s+(\w+)(?:\s*<([^>]*)>)?\s*(?::\s*([^{;]+))?\{/g;
     let cm: RegExpExecArray | null;
     while ((cm = classRegex.exec(src)) !== null) {
       const typeName = cm[1];
       if (/(?:Controller|Hub|Service|Repository|Handler|Validator|Middleware|DbContext|Program|Startup)$/.test(typeName)) {
         continue;
       }
-      const inheritance = (cm[2] || '').replace(/\bwhere\b[\s\S]*$/i, '').trim();
+      const typeParams = cm[2]
+        ? cm[2].split(',').map((t) => t.trim()).filter(Boolean)
+        : [];
+      const inheritance = (cm[3] || '').replace(/\bwhere\b[\s\S]*$/i, '').trim();
       const firstBase = inheritance ? splitTopLevelCommas(inheritance)[0] : undefined;
       const baseType =
         firstBase && !/^I[A-Z]/.test(normalizeSimpleTypeName(firstBase))
@@ -489,34 +667,53 @@ function indexCSharpDtos(sources: string[]): Map<string, BlueprintField[]> {
       const classBody = extractBalancedBlock(src, openIdx);
       const fields = parseAutoPropertiesFromBody(classBody);
       if (fields.length > 0 || baseType) {
-        registerRaw(typeName, baseType, fields);
+        registerRaw(typeName, baseType, typeParams, fields);
       }
     }
   }
 
   // 3. Resolve transitive inheritance (cycle-safe; child overrides same-named parent field)
-  const resolved = new Map<string, BlueprintField[]>();
-  const resolveDto = (typeName: string, visited = new Set<string>()): BlueprintField[] => {
-    if (resolved.has(typeName)) return resolved.get(typeName)!;
+  const rawByName = new Map<string, { typeParams: string[]; fields: DtoFieldWithMeta[] }>();
+  const resolveRawDto = (typeName: string, visited = new Set<string>()): DtoFieldWithMeta[] => {
+    if (rawByName.has(typeName)) return rawByName.get(typeName)!.fields;
     if (visited.has(typeName)) return [];
     const entry = rawDtos.get(typeName);
     if (!entry) return [];
     visited.add(typeName);
 
-    const parentFields = entry.baseType ? resolveDto(entry.baseType, visited) : [];
-    const byName = new Map<string, BlueprintField>();
+    const parentFields = entry.baseType ? resolveRawDto(entry.baseType, visited) : [];
+    const byName = new Map<string, DtoFieldWithMeta>();
     for (const pf of parentFields) byName.set(pf.name.toLowerCase(), { ...pf });
     for (const cf of entry.fields) byName.set(cf.name.toLowerCase(), { ...cf });
     const finalFields = Array.from(byName.values());
-    resolved.set(typeName, finalFields);
+    rawByName.set(typeName, { typeParams: entry.typeParams, fields: finalFields });
     return finalFields;
   };
 
   for (const name of rawDtos.keys()) {
-    const f = resolveDto(name);
-    if (f.length > 0) resolved.set(name, f);
+    resolveRawDto(name);
   }
-  return resolved;
+
+  const registry: IndexedDtoRegistry = {
+    fieldsByName: new Map(),
+    rawByName,
+  };
+
+  // 4. Expand nested DTOs & List<NestedDto> (max depth 3, cycle-safe)
+  for (const [name, entry] of rawByName.entries()) {
+    if (entry.fields.length > 0) {
+      const expanded = expandNestedDtoFields(
+        entry.fields,
+        registry,
+        '',
+        0,
+        new Set([name]),
+        3
+      );
+      registry.fieldsByName.set(name, expanded);
+    }
+  }
+  return registry;
 }
 
 export class AspNetAnalyzer implements CodeAnalyzer {
@@ -564,7 +761,8 @@ export class AspNetAnalyzer implements CodeAnalyzer {
 
     const allSources = loadedFiles.map((f) => f.src);
     const constants = indexCSharpConstants(allSources);
-    const dtoMap = indexCSharpDtos(allSources);
+    const dtoRegistry = indexCSharpDtos(allSources);
+    const dtoMap = dtoRegistry.fieldsByName;
     const endpoints: BlueprintEndpoint[] = [];
 
     for (const { file, src } of loadedFiles) {
@@ -655,36 +853,37 @@ export class AspNetAnalyzer implements CodeAnalyzer {
           const expectedResponses: Array<{ statusCode: number; description: string }> = [];
           let responseSchema: Record<string, any> | undefined;
 
-          // Parse [ProducesResponseType(typeof(T), 200)] and [ProducesResponseType<T>(200)]
-          const producesGenericRe = /\[ProducesResponseType<\s*([\w.<>?]+)\s*>\s*\(\s*(?:StatusCodes\.Status(\d+)|(\d{3}))/g;
+          // Parse [ProducesResponseType(typeof(T), 200)] and [ProducesResponseType<T>(200)] (supports nested generics!)
+          const producesGenericRe = /\[ProducesResponseType<\s*([\w.<>?,\s]+?)\s*>\s*\(\s*(?:StatusCodes\.Status(\d+)|(\d{3}))/g;
           let prm: RegExpExecArray | null;
           while ((prm = producesGenericRe.exec(attrBlock)) !== null) {
             const status = Number(prm[2] || prm[3]) || 200;
-            const respType = normalizeSimpleTypeName(prm[1]);
-            expectedResponses.push({ statusCode: status, description: respType });
-            if (status >= 200 && status < 300 && !responseSchema && dtoMap.has(respType)) {
-              responseSchema = buildSchemaFromDtoFields(dtoMap.get(respType)!);
+            const rawRespType = prm[1].trim();
+            const respType = normalizeSimpleTypeName(rawRespType);
+            expectedResponses.push({ statusCode: status, description: rawRespType });
+            if (status >= 200 && status < 300 && !responseSchema) {
+              responseSchema =
+                buildSchemaFromRawType(rawRespType, dtoRegistry) ||
+                (dtoMap.has(respType) ? buildSchemaFromRawType(respType, dtoRegistry) : undefined);
             }
           }
           const producesTypeofRe =
-            /\[ProducesResponseType\s*\(\s*typeof\s*\(\s*([\w.<>?]+)\s*\)\s*(?:,\s*(?:StatusCodes\.Status(\d+)|(\d{3})))?/g;
+            /\[ProducesResponseType\s*\(\s*typeof\s*\(\s*([\w.<>?,\s]+?)\s*\)\s*(?:,\s*(?:StatusCodes\.Status(\d+)|(\d{3})))?/g;
           while ((prm = producesTypeofRe.exec(attrBlock)) !== null) {
             const status = Number(prm[2] || prm[3]) || 200;
-            const respType = normalizeSimpleTypeName(prm[1]);
+            const rawRespType = prm[1].trim();
+            const respType = normalizeSimpleTypeName(rawRespType);
             if (!expectedResponses.some((r) => r.statusCode === status)) {
-              expectedResponses.push({ statusCode: status, description: respType });
+              expectedResponses.push({ statusCode: status, description: rawRespType });
             }
-            if (status >= 200 && status < 300 && !responseSchema && dtoMap.has(respType)) {
-              responseSchema = buildSchemaFromDtoFields(dtoMap.get(respType)!);
+            if (status >= 200 && status < 300 && !responseSchema) {
+              responseSchema = buildSchemaFromRawType(rawRespType, dtoRegistry);
             }
           }
           if (!responseSchema) {
-            const returnTypeMatch = attrBlock.match(/ActionResult<\s*([\w.<>?]+)\s*>/);
+            const returnTypeMatch = attrBlock.match(/ActionResult<\s*([\w.<>?,\s]+?)\s*>/);
             if (returnTypeMatch) {
-              const respType = normalizeSimpleTypeName(returnTypeMatch[1]);
-              if (dtoMap.has(respType)) {
-                responseSchema = buildSchemaFromDtoFields(dtoMap.get(respType)!);
-              }
+              responseSchema = buildSchemaFromRawType(returnTypeMatch[1].trim(), dtoRegistry);
             }
           }
           if (expectedResponses.length === 0) {

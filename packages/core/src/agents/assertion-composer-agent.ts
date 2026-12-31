@@ -268,12 +268,26 @@ ${codeSnippet ? `\nRelevant Backend Source Code:\n${codeSnippet.slice(0, 6000)}`
     const fieldTypes: z.infer<typeof ComposedFieldTypeSchema>[] = [];
     const expressions: z.infer<typeof ComposedExpressionSchema>[] = [];
 
-    // Status code detection (e.g. "200, 201" or "400-499" or "201")
+    // Status code detection (e.g. "200-299", "200, 201", or "HTTP 200" / "status 201")
     let statusInput: string | null = null;
     const rangeMatch = prompt.match(/\b([1-5]\d{2}\s*-\s*[1-5]\d{2})\b/);
     const multiMatch = prompt.match(/\b([1-5]\d{2}(?:\s*,\s*[1-5]\d{2})+)\b/);
+    const explicitSingleMatch = prompt.match(
+      /\b(?:http|status(?:\s+code)?|code|returns?|expect(?:ed)?)\s*(?:is|==|=|:)?\s*([1-5]\d{2})\b/i
+    );
+    const knownSingleMatch = prompt.match(
+      /\b(200|201|202|204|400|401|403|404|409|422|429|500|502|503)\b(?!\s*(?:ms|s|kb|mb|bytes?|items?|chars?))/i
+    );
     if (rangeMatch) statusInput = rangeMatch[1].replace(/\s+/g, '');
     else if (multiMatch) statusInput = multiMatch[1];
+    else if (explicitSingleMatch) statusInput = explicitSingleMatch[1];
+    else if (knownSingleMatch) statusInput = knownSingleMatch[1];
+
+    const pushFieldType = (path: string, expectedType: z.infer<typeof ComposedFieldTypeSchema>['expectedType'], nonEmpty?: boolean) => {
+      if (!fieldTypes.some((ft) => ft.path.toLowerCase() === path.toLowerCase())) {
+        fieldTypes.push({ path, expectedType, ...(nonEmpty ? { nonEmpty: true } : {}) });
+      }
+    };
 
     // Match mentioned response fields by name
     for (const f of responseFields) {
@@ -281,11 +295,11 @@ ${codeSnippet ? `\nRelevant Backend Source Code:\n${codeSnippet.slice(0, 6000)}`
       if (!leaf || leaf.length < 2) continue;
       if (lower.includes(leaf.toLowerCase())) {
         if (/(type|نوع|string|number|int|array|uuid|email|نص|رقم|مصفوفة|غير فارغ|مش فاضي|not empty)/i.test(prompt)) {
-          fieldTypes.push({
-            path: f.path,
-            expectedType: f.expectedType,
-            nonEmpty: f.expectedType === 'string' || f.expectedType === 'array' ? true : undefined,
-          });
+          pushFieldType(
+            f.path,
+            f.expectedType,
+            f.expectedType === 'string' || f.expectedType === 'array' ? true : undefined
+          );
         }
         // Check equality value mentioned next to the field (e.g. status == confirmed / status تساوي confirmed)
         const eqRe = new RegExp(
@@ -304,14 +318,57 @@ ${codeSnippet ? `\nRelevant Backend Source Code:\n${codeSnippet.slice(0, 6000)}`
       }
     }
 
-    // Common array non-empty check
-    if (/(أكثر من صفر|مش فاضي|غير فارغ|non-empty|at least one|> 0|منتجات|items|list)/i.test(prompt)) {
+    // Prompt-only structural heuristics (works even when responseFields is empty)
+    const arrayFieldMatch = prompt.match(
+      /\b([a-zA-Z_][\w.]*)\s+(?:is\s+(?:a\s+|an\s+)?)?(?:(non[- ]?empty)\s+)?(?:array|list)\b/i
+    );
+    const wantsNonEmpty =
+      Boolean(arrayFieldMatch?.[2]) ||
+      /(أكثر من صفر|مش فاضي|غير فارغ|non[- ]?empty|at least one|>\s*0)/i.test(prompt);
+    const detectedArrayPath = arrayFieldMatch
+      ? arrayFieldMatch[1].startsWith('$.')
+        ? arrayFieldMatch[1]
+        : `$.${arrayFieldMatch[1]}`
+      : null;
+
+    if (detectedArrayPath) {
+      pushFieldType(detectedArrayPath, 'array', wantsNonEmpty);
+      if (wantsNonEmpty && !expressions.some((e) => e.expression === `len(${detectedArrayPath}) > 0`)) {
+        expressions.push({
+          expression: `len(${detectedArrayPath}) > 0`,
+          description: `Verify ${detectedArrayPath} is not empty`,
+        });
+      }
+    } else if (wantsNonEmpty) {
       const arrField = responseFields.find((f) => f.expectedType === 'array');
       if (arrField) {
         expressions.push({
           expression: `len(${arrField.path}) > 0`,
           description: `Verify ${arrField.label} is not empty`,
         });
+      }
+    }
+
+    // Extract "with <field1> and <field2>" / "containing <field1>, <field2>" hints
+    const withMatch = prompt.match(/\b(?:with|containing|contains|has|having)\s+([a-zA-Z_][\w\s,]*(?:\band\s+[a-zA-Z_]\w*)?)/i);
+    if (withMatch && withMatch[1]) {
+      const stopWords = new Set(['a', 'an', 'the', 'field', 'fields', 'property', 'properties', 'key', 'keys', 'value', 'values', 'not', 'empty', 'array', 'list', 'object', 'status', 'http', 'valid']);
+      const extractedNames = withMatch[1]
+        .split(/\s*(?:,|\band\b)\s*/i)
+        .map((s) => s.trim().split(/\s+/)[0])
+        .filter((s) => s && /^[a-zA-Z_]\w*$/.test(s) && !stopWords.has(s.toLowerCase()));
+      const basePrefix = detectedArrayPath ? `${detectedArrayPath}[0]` : '$';
+      for (const name of extractedNames) {
+        const lowerName = name.toLowerCase();
+        const inferredType =
+          lowerName === 'id' || lowerName.endsWith('id')
+            ? 'string'
+            : /count|total|age|price|amount|score/.test(lowerName)
+              ? 'number'
+              : /^(is|has)[A-Z_]/.test(name)
+                ? 'boolean'
+                : 'string';
+        pushFieldType(`${basePrefix}.${name}`, inferredType);
       }
     }
 

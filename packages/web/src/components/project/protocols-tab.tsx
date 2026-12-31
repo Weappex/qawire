@@ -127,6 +127,24 @@ export function ProtocolsTab({ projectId, baseUrl, toast, requestConfirm }: Prot
   const [savedTests, setSavedTests] = useState<any[]>([]);
   const [recentRuns, setRecentRuns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [canUseProtocols, setCanUseProtocols] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .getLicense()
+      .then((lic) => {
+        if (!mounted) return;
+        setCanUseProtocols(Boolean(lic?.features?.protocols_studio));
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setCanUseProtocols(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // ── WebSocket Studio State ──
   const [selectedWsId, setSelectedWsId] = useState<string | null>(null);
@@ -756,6 +774,16 @@ export function ProtocolsTab({ projectId, baseUrl, toast, requestConfirm }: Prot
 
   return (
     <div className="space-y-5">
+      {canUseProtocols === false && (
+        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-amber-200">
+            <span className="font-semibold">Lifetime / Pro Feature:</span> gRPC &amp; WebSocket/SignalR Studio requires Qawire Lifetime (one-time), Pro Monthly/Annual (All-Access), or a free 14-day Trial.
+          </div>
+          <a href="/settings#license" className="btn btn-primary text-xs shrink-0">
+            Upgrade / Start Trial
+          </a>
+        </div>
+      )}
       {/* Sub-mode Switcher + Summary Strip */}
       <div className="glass-panel p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

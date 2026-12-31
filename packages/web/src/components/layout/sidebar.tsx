@@ -46,6 +46,7 @@ export function Sidebar() {
         if (!mounted || !lic?.plan) return;
         const map: Record<string, { label: string; isPaid: boolean }> = {
           community: { label: 'FREE', isPaid: false },
+          lifetime: { label: 'LIFETIME', isPaid: true },
           trial: { label: 'TRIAL', isPaid: true },
           pro: { label: 'PRO', isPaid: true },
           team: { label: 'TEAM', isPaid: true },

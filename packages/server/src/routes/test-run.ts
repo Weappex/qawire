@@ -20,6 +20,7 @@ import {
 } from '../services/analysis.service.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { reportService } from '../services/report.service.js';
+import { LicenseRequiredError, licenseService } from '../services/license.service.js';
 import { resolveControllerName } from '@qawire/shared';
 
 export interface ScenarioRunFilterOptions {
@@ -211,6 +212,32 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
+      const existingConfig = (project.config as any) || {};
+      const effectiveCtx = resolveEffectiveExecutionContext(
+        project,
+        req.body?.env !== undefined ? req.body.env : req.query?.env
+      );
+      try {
+        await licenseService.assertMultiPersonaAccess(
+          effectiveCtx.personas?.length || 0,
+          Boolean(effectiveCtx.secondaryAuthConfig)
+        );
+      } catch (err: any) {
+        if (err instanceof LicenseRequiredError || err?.code === 'LICENSE_REQUIRED') {
+          return reply.status(err?.statusCode || 402).send({
+            success: false,
+            error: {
+              code: 'LICENSE_REQUIRED',
+              message: err?.message,
+              feature: err?.feature,
+              plan: err?.plan,
+              limits: err?.limits,
+            },
+          });
+        }
+        throw err;
+      }
+
       const runId = createId('run');
 
       // Create TestRun record
@@ -225,11 +252,6 @@ export const testRunRoutes: FastifyPluginAsync = async (app) => {
       });
 
       try {
-        const existingConfig = (project.config as any) || {};
-        const effectiveCtx = resolveEffectiveExecutionContext(
-          project,
-          req.body?.env !== undefined ? req.body.env : req.query?.env
-        );
         const isolatedState = Boolean(req.body?.isolatedState);
         const seedBase = isolatedState
           ? Object.fromEntries(

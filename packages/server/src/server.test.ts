@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { signLicensePayload } from '@qawire/core';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
@@ -686,6 +688,26 @@ describe('Qawire Server API & Regression Suite', () => {
     const port = (mockServer.address() as any).port;
     const baseUrl = `http://127.0.0.1:${port}`;
 
+    const prevPublicKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    const prevLicenseKey = process.env.QAWIRE_LICENSE_KEY;
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    process.env.QAWIRE_LICENSE_PUBLIC_KEY = publicKey;
+    process.env.QAWIRE_LICENSE_KEY = signLicensePayload(
+      {
+        v: 1,
+        id: 'lic_test_server_mp',
+        plan: 'pro',
+        billingCycle: 'annual',
+        licensedTo: 'Multi-Persona Test',
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 365 * 86400000).toISOString(),
+      },
+      privateKey
+    );
+
     try {
       const pRes = await app.inject({
         method: 'POST',
@@ -823,6 +845,10 @@ describe('Qawire Server API & Regression Suite', () => {
       expect(delFlowRes.statusCode).toBe(200);
       await app.inject({ method: 'DELETE', url: `/api/projects/${projectId}` });
     } finally {
+      if (prevPublicKey === undefined) delete process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+      else process.env.QAWIRE_LICENSE_PUBLIC_KEY = prevPublicKey;
+      if (prevLicenseKey === undefined) delete process.env.QAWIRE_LICENSE_KEY;
+      else process.env.QAWIRE_LICENSE_KEY = prevLicenseKey;
       mockServer.close();
     }
   }, 15000);

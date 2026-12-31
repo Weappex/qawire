@@ -281,6 +281,7 @@ export function FrontendGuideTab({
   const [history, setHistory] = useState<FrontendGuideSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [canUseFrontendGuide, setCanUseFrontendGuide] = useState<boolean | null>(null);
 
   const [selectedRunId, setSelectedRunId] = useState<string>('');
   const [targetStack, setTargetStack] = useState<FrontendTargetStack>('nextjs');
@@ -300,11 +301,13 @@ export function FrontendGuideTab({
     async function load() {
       setLoading(true);
       try {
-        const [latest, list] = await Promise.all([
+        const [latest, list, lic] = await Promise.all([
           api.getLatestFrontendGuide(projectId),
           api.getFrontendGuides(projectId),
+          api.getLicense().catch(() => null),
         ]);
         if (!active) return;
+        setCanUseFrontendGuide(lic ? Boolean(lic.features?.frontend_guide) : false);
         setGuide(latest);
         setHistory(Array.isArray(list) ? list : []);
         if (latest?.screens?.length) {
@@ -346,7 +349,15 @@ export function FrontendGuideTab({
         `${created.summary.totalScreens} screens mapped (${created.summary.verifiedEndpoints} verified, ${created.summary.blockedEndpoints} blocked)`
       );
     } catch (err: any) {
-      toast?.('error', 'Guide Generation Failed', err?.message || 'Unexpected error');
+      if (err?.status === 402 || err?.code === 'LICENSE_REQUIRED') {
+        toast?.(
+          'warning',
+          'Pro Monthly/Annual Required',
+          `${err.message || 'Frontend Integration Guide requires Qawire Pro Monthly/Annual (All-Access) or a free 14-day Trial.'}`
+        );
+      } else {
+        toast?.('error', 'Guide Generation Failed', err?.message || 'Unexpected error');
+      }
     } finally {
       setGenerating(false);
     }
@@ -421,6 +432,16 @@ export function FrontendGuideTab({
 
   return (
     <div className="space-y-4">
+      {canUseFrontendGuide === false && (
+        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-amber-200">
+            <span className="font-semibold">Pro All-Access Feature:</span> Post-Test Frontend Integration Guide &amp; Live Prototype requires Qawire Pro Monthly/Annual (All-Access) or a free 14-day Trial.
+          </div>
+          <a href="/settings#license" className="btn btn-primary text-xs shrink-0">
+            Upgrade / Start Trial
+          </a>
+        </div>
+      )}
       {/* Control Bar */}
       <div className="glass-panel p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">

@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { FastifyInstance } from 'fastify';
+import { signLicensePayload } from '@qawire/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const tempDbPath = path.join(
@@ -54,8 +55,30 @@ describe('Qawire Protocols & Load Testing REST/SSE API', () => {
   let loopbackPort: number;
   let wsServer: http.Server;
   let wsPort: number;
+  let prevPublicKey: string | undefined;
+  let prevLicenseKey: string | undefined;
 
   beforeAll(async () => {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    prevPublicKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    prevLicenseKey = process.env.QAWIRE_LICENSE_KEY;
+    process.env.QAWIRE_LICENSE_PUBLIC_KEY = publicKey;
+    process.env.QAWIRE_LICENSE_KEY = signLicensePayload(
+      {
+        v: 1,
+        id: 'lic_test_proto',
+        plan: 'pro',
+        billingCycle: 'annual',
+        licensedTo: 'Protocols Test',
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 365 * 86400000).toISOString(),
+      },
+      privateKey
+    );
+
     const initMod = await import('./db/init.js');
     const appMod = await import('./app.js');
     await initMod.initializeDatabase();
@@ -160,6 +183,10 @@ describe('Qawire Protocols & Load Testing REST/SSE API', () => {
 
   afterAll(async () => {
     await app?.close();
+    if (prevPublicKey === undefined) delete process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    else process.env.QAWIRE_LICENSE_PUBLIC_KEY = prevPublicKey;
+    if (prevLicenseKey === undefined) delete process.env.QAWIRE_LICENSE_KEY;
+    else process.env.QAWIRE_LICENSE_KEY = prevLicenseKey;
     await new Promise<void>((r) => wsServer.close(() => r()));
     await new Promise<void>((r) => loopbackHttp.close(() => r()));
     for (const suffix of ['', '-wal', '-shm']) {

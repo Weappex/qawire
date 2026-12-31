@@ -108,7 +108,8 @@ export function LoadTestingTab({
   const [stages, setStages] = useState<StageDraft[]>(PRESETS.smoke.stages);
   const [maxVus, setMaxVus] = useState(10);
   const [thinkTimeMs, setThinkTimeMs] = useState(0);
-  const [licenseLimits, setLicenseLimits] = useState<{ maxVus: number; maxRps: number; isPro: boolean }>({
+  const [licenseLimits, setLicenseLimits] = useState<{ plan: string; maxVus: number; maxRps: number; isPro: boolean }>({
+    plan: 'community',
     maxVus: 15,
     maxRps: 50,
     isPro: false,
@@ -121,6 +122,7 @@ export function LoadTestingTab({
       .then((lic) => {
         if (!mounted || !lic) return;
         setLicenseLimits({
+          plan: String(lic.plan || 'community'),
           maxVus: Number(lic.limits?.maxVus ?? 15),
           maxRps: Number(lic.limits?.maxRps ?? 50),
           isPro: Boolean(lic.features?.load_high_concurrency),
@@ -539,9 +541,15 @@ export function LoadTestingTab({
                 )}
                 {!licenseLimits.isPro && (
                   <p className="mt-1 text-[10px] text-slate-400">
-                    Community limit: <span className="font-mono text-slate-300">{licenseLimits.maxVus} VUs / {licenseLimits.maxRps} RPS</span> ·{' '}
+                    {licenseLimits.plan === 'lifetime' ? 'Lifetime' : 'Community'} limit:{' '}
+                    <span className="font-mono text-slate-300">
+                      {licenseLimits.maxVus} VUs / {licenseLimits.maxRps.toLocaleString()} RPS
+                    </span>{' '}
+                    ·{' '}
                     <a href="/settings#license" className="text-sky-400 hover:underline">
-                      Unlock 500 VUs
+                      {licenseLimits.plan === 'lifetime'
+                        ? 'Upgrade to Pro Monthly/Annual for 500 VUs'
+                        : 'Unlock 100–500 VUs'}
                     </a>
                   </p>
                 )}

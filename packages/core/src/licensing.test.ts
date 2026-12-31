@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   buildLocalTrialStatus,
+  buildSignedLicenseStatus,
   getPlanEntitlements,
+  inferBillingCycle,
   signLicensePayload,
   verifyLicenseKey,
 } from './licensing/index.js';
@@ -20,6 +22,7 @@ describe('@qawire/core Licensing & Executive Audit Report', () => {
         v: 1,
         id: 'lic_test_01',
         plan: 'pro',
+        billingCycle: 'annual',
         licensedTo: 'Acme Corp',
         email: 'cto@acme.com',
         seats: 5,
@@ -36,6 +39,7 @@ describe('@qawire/core Licensing & Executive Audit Report', () => {
     expect(ok.valid).toBe(true);
     expect(ok.expired).toBe(false);
     expect(ok.payload?.plan).toBe('pro');
+    expect(ok.payload?.billingCycle).toBe('annual');
     expect(ok.daysRemaining).toBeGreaterThan(200);
 
     // Tamper payload character
@@ -54,17 +58,118 @@ describe('@qawire/core Licensing & Executive Audit Report', () => {
     expect(expired.daysRemaining).toBe(0);
   });
 
-  it('computes Community vs Trial vs Pro entitlements and local trial expiry', () => {
+  it('computes Community vs Lifetime vs Pro (Monthly/Annual) vs Team/Enterprise entitlements and backwards compatibility', () => {
+    // 1. Community
     const comm = getPlanEntitlements('community');
-    expect(comm.limits.maxVus).toBe(15);
-    expect(comm.features.load_high_concurrency).toBe(false);
-    expect(comm.features.executive_audit_report).toBe(false);
+    expect(comm.limits).toEqual({ maxVus: 15, maxRps: 50, maxFlows: 2, maxPersonas: 1 });
+    expect(Object.values(comm.features).every((v) => v === false)).toBe(true);
 
+    // 2. Lifetime (one-time perpetual, core unlocked)
+    const life = getPlanEntitlements('lifetime');
+    expect(life.limits).toEqual({ maxVus: 100, maxRps: 1000, maxFlows: null, maxPersonas: 1 });
+    expect(life.features.protocols_studio).toBe(true);
+    expect(life.features.unlimited_flows).toBe(true);
+    expect(life.features.load_standard).toBe(true);
+    expect(life.features.load_high_concurrency).toBe(false);
+    expect(life.features.frontend_guide).toBe(false);
+    expect(life.features.multi_persona_security).toBe(false);
+    expect(life.features.executive_audit_report).toBe(false);
+    expect(life.features.ci_junit_gate).toBe(false);
+    expect(life.features.custom_branding).toBe(false);
+    expect(life.features.team_on_premise).toBe(false);
+
+    // 3. Pro (monthly / annual all-access except team_on_premise)
     const pro = getPlanEntitlements('pro');
-    expect(pro.limits.maxVus).toBe(500);
+    expect(pro.limits).toEqual({ maxVus: 500, maxRps: 10000, maxFlows: null, maxPersonas: null });
+    expect(pro.features.protocols_studio).toBe(true);
+    expect(pro.features.unlimited_flows).toBe(true);
+    expect(pro.features.load_standard).toBe(true);
     expect(pro.features.load_high_concurrency).toBe(true);
+    expect(pro.features.frontend_guide).toBe(true);
+    expect(pro.features.multi_persona_security).toBe(true);
+    expect(pro.features.executive_audit_report).toBe(true);
     expect(pro.features.ci_junit_gate).toBe(true);
+    expect(pro.features.custom_branding).toBe(true);
+    expect(pro.features.team_on_premise).toBe(false);
 
+    const monthlyProToken = signLicensePayload(
+      {
+        v: 1,
+        id: 'lic_pro_m',
+        plan: 'pro',
+        billingCycle: 'monthly',
+        licensedTo: 'Monthly User',
+        issuedAt: '2026-06-01T00:00:00.000Z',
+        expiresAt: '2026-07-01T00:00:00.000Z',
+      },
+      privateKey
+    );
+    const monthlyStatus = buildSignedLicenseStatus(monthlyProToken, 'env', false, {
+      publicKeyPem: publicKey,
+      now: new Date('2026-06-10T00:00:00.000Z'),
+    });
+    expect(monthlyStatus.plan).toBe('pro');
+    expect(monthlyStatus.billingCycle).toBe('monthly');
+    expect(monthlyStatus.features.frontend_guide).toBe(true);
+
+    // 4. Team & Enterprise (all 10 features)
+    for (const plan of ['team', 'enterprise'] as const) {
+      const ent = getPlanEntitlements(plan);
+      expect(ent.limits).toEqual({ maxVus: 500, maxRps: 10000, maxFlows: null, maxPersonas: null });
+      expect(Object.values(ent.features).every((v) => v === true)).toBe(true);
+    }
+
+    // 5. Legacy backwards compatibility: perpetual enterprise key with NO billingCycle
+    const legacyToken = signLicensePayload(
+      {
+        v: 1,
+        id: 'lic_legacy_ent',
+        plan: 'enterprise',
+        licensedTo: 'Legacy Customer',
+        seats: 50,
+        issuedAt: '2026-01-01T00:00:00.000Z',
+        expiresAt: null,
+      },
+      privateKey
+    );
+    const legacyStatus = buildSignedLicenseStatus(legacyToken, 'stored_key', false, {
+      publicKeyPem: publicKey,
+      now: new Date('2026-06-10T00:00:00.000Z'),
+    });
+    expect(legacyStatus.valid).toBe(true);
+    expect(legacyStatus.plan).toBe('enterprise');
+    expect(legacyStatus.billingCycle).toBe('perpetual');
+    expect(legacyStatus.features.team_on_premise).toBe(true);
+
+    // Infer monthly vs annual when billingCycle omitted
+    expect(
+      inferBillingCycle({
+        v: 1,
+        id: 'x',
+        plan: 'pro',
+        licensedTo: 'A',
+        issuedAt: '2026-06-01T00:00:00.000Z',
+        expiresAt: '2026-07-01T00:00:00.000Z',
+      })
+    ).toBe('monthly');
+    expect(
+      inferBillingCycle({
+        v: 1,
+        id: 'y',
+        plan: 'pro',
+        licensedTo: 'A',
+        issuedAt: '2026-01-01T00:00:00.000Z',
+        expiresAt: '2027-01-01T00:00:00.000Z',
+      })
+    ).toBe('annual');
+
+    // 6. Custom features array derives limits properly
+    const custom = getPlanEntitlements('pro', ['protocols_studio', 'load_standard']);
+    expect(custom.features.protocols_studio).toBe(true);
+    expect(custom.features.load_high_concurrency).toBe(false);
+    expect(custom.limits).toEqual({ maxVus: 100, maxRps: 1000, maxFlows: 2, maxPersonas: 1 });
+
+    // 7. Local trial active & expired
     const activeTrial = buildLocalTrialStatus(
       {
         email: 'dev@acme.com',
@@ -75,8 +180,10 @@ describe('@qawire/core Licensing & Executive Audit Report', () => {
       new Date('2026-06-05T00:00:00.000Z')
     );
     expect(activeTrial.plan).toBe('trial');
+    expect(activeTrial.billingCycle).toBe('trial');
     expect(activeTrial.daysRemaining).toBe(10);
     expect(activeTrial.features.executive_audit_report).toBe(true);
+    expect(activeTrial.features.frontend_guide).toBe(true);
 
     const expiredTrial = buildLocalTrialStatus(
       {
@@ -87,6 +194,7 @@ describe('@qawire/core Licensing & Executive Audit Report', () => {
       new Date('2026-06-20T00:00:00.000Z')
     );
     expect(expiredTrial.plan).toBe('community');
+    expect(expiredTrial.billingCycle).toBe('trial');
     expect(expiredTrial.expired).toBe(true);
     expect(expiredTrial.trialAvailable).toBe(false);
   });

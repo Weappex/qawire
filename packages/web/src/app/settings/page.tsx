@@ -329,9 +329,15 @@ export default function SettingsPage() {
                 }`}
               >
                 {licenseStatus.plan}
+                {licenseStatus.billingCycle &&
+                licenseStatus.plan !== 'community' &&
+                licenseStatus.plan !== 'trial' &&
+                licenseStatus.billingCycle !== 'free'
+                  ? ` · ${licenseStatus.billingCycle}`
+                  : ''}
                 {typeof licenseStatus.daysRemaining === 'number'
                   ? ` · ${licenseStatus.daysRemaining}d left`
-                  : licenseStatus.expiresAt === null && licenseStatus.plan !== 'community'
+                  : licenseStatus.expiresAt === null && licenseStatus.plan !== 'community' && licenseStatus.billingCycle !== 'perpetual'
                     ? ' · Perpetual'
                     : ''}
               </span>
@@ -339,7 +345,7 @@ export default function SettingsPage() {
           </div>
 
           {licenseStatus && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-background border border-border">
                 <div className="text-[10px] font-mono uppercase text-slate-400">Load Concurrency</div>
                 <div className="font-bold text-slate-100 mt-1">
@@ -347,19 +353,69 @@ export default function SettingsPage() {
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-background border border-border">
-                <div className="text-[10px] font-mono uppercase text-slate-400">Executive PDF Audit</div>
-                <div className={`font-bold mt-1 ${licenseStatus.features?.executive_audit_report ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  {licenseStatus.features?.executive_audit_report ? 'Unlocked' : 'Pro / Trial'}
+                <div className="text-[10px] font-mono uppercase text-slate-400">gRPC &amp; WebSocket/SignalR</div>
+                <div className={`font-bold mt-1 ${licenseStatus.features?.protocols_studio ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {licenseStatus.features?.protocols_studio ? 'Unlocked' : 'Lifetime / Pro'}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-background border border-border">
-                <div className="text-[10px] font-mono uppercase text-slate-400">CI JUnit XML Gate</div>
-                <div className={`font-bold mt-1 ${licenseStatus.features?.ci_junit_gate ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  {licenseStatus.features?.ci_junit_gate ? 'Unlocked' : 'Pro / Trial'}
+                <div className="text-[10px] font-mono uppercase text-slate-400">Business Flows</div>
+                <div className={`font-bold mt-1 ${licenseStatus.features?.unlimited_flows ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {licenseStatus.features?.unlimited_flows
+                    ? 'Unlimited'
+                    : `Up to ${licenseStatus.limits?.maxFlows ?? 2} · Lifetime / Pro`}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-background border border-border">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Frontend Guide &amp; Prototype</div>
+                <div className={`font-bold mt-1 ${licenseStatus.features?.frontend_guide ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {licenseStatus.features?.frontend_guide ? 'Unlocked' : 'Pro Monthly/Annual'}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-background border border-border">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Multi-Persona Security</div>
+                <div className={`font-bold mt-1 ${licenseStatus.features?.multi_persona_security ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {licenseStatus.features?.multi_persona_security ? 'Unlocked' : 'Pro Monthly/Annual'}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-background border border-border">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Executive PDF &amp; CI JUnit</div>
+                <div
+                  className={`font-bold mt-1 ${
+                    licenseStatus.features?.executive_audit_report && licenseStatus.features?.ci_junit_gate
+                      ? 'text-emerald-400'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {licenseStatus.features?.executive_audit_report && licenseStatus.features?.ci_junit_gate
+                    ? 'Unlocked'
+                    : 'Pro Monthly/Annual'}
                 </div>
               </div>
             </div>
           )}
+
+          {/* Tier Comparison Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+            <div className="p-3 rounded-xl border border-border bg-background/60 space-y-1">
+              <div className="font-bold text-slate-200">Community (Free)</div>
+              <div className="text-slate-400 leading-relaxed">
+                REST discovery &amp; tests, single persona, up to 2 flows, 15 VUs / 50 RPS.
+              </div>
+            </div>
+            <div className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.05] space-y-1">
+              <div className="font-bold text-indigo-300">Lifetime (One-Time · Core Unlocked)</div>
+              <div className="text-slate-300 leading-relaxed">
+                Perpetual key: gRPC &amp; WebSocket/SignalR Studio, unlimited flows, 100 VUs / 1,000 RPS.
+              </div>
+            </div>
+            <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.05] space-y-1">
+              <div className="font-bold text-emerald-300">Pro Monthly/Annual (All-Access)</div>
+              <div className="text-slate-300 leading-relaxed">
+                Everything unlocked: 500 VUs, Multi-Persona Security, Frontend Guide, Executive PDF &amp; JUnit CI.
+              </div>
+            </div>
+          </div>
 
           {licenseFeedback && (
             <div
@@ -445,6 +501,7 @@ export default function SettingsPage() {
             {licenseStatus?.licensedTo && (
               <p className="text-[11px] text-slate-400">
                 Licensed to <span className="font-semibold text-slate-200">{licenseStatus.licensedTo}</span>
+                {typeof licenseStatus.seats === 'number' ? ` · ${licenseStatus.seats} seats` : ''}
                 {licenseStatus.source === 'env' ? ' (via QAWIRE_LICENSE_KEY env)' : ''}
               </p>
             )}

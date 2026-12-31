@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import {
   COMMUNITY_LIMITS,
+  LIFETIME_LIMITS,
   PRO_LIMITS,
   LicensePayloadSchema,
+  type LicenseBillingCycle,
   type LicenseFeature,
+  type LicenseLimits,
   type LicensePayload,
   type LicensePlan,
   type LicenseStatus,
@@ -14,7 +17,12 @@ MCowBQYDK2VwAyEAU3gLu/igSdEA/BtLWvvS1N2bcmxrgk4wvGkPBfAsQGM=
 -----END PUBLIC KEY-----`;
 
 export const ALL_LICENSE_FEATURES: LicenseFeature[] = [
+  'protocols_studio',
+  'unlimited_flows',
+  'load_standard',
   'load_high_concurrency',
+  'frontend_guide',
+  'multi_persona_security',
   'executive_audit_report',
   'ci_junit_gate',
   'custom_branding',
@@ -38,43 +46,101 @@ function getEffectivePublicKey(override?: string): string {
   return DEFAULT_QAWIRE_PUBLIC_KEY_PEM;
 }
 
+export function inferBillingCycle(payload: LicensePayload): LicenseBillingCycle {
+  if (payload.billingCycle) return payload.billingCycle;
+  if (payload.plan === 'community') return 'free';
+  if (payload.plan === 'trial') return 'trial';
+  if (payload.plan === 'lifetime' || payload.expiresAt === null) return 'perpetual';
+
+  const issuedMs = new Date(payload.issuedAt).getTime();
+  const expiresMs = new Date(payload.expiresAt).getTime();
+  if (Number.isFinite(issuedMs) && Number.isFinite(expiresMs)) {
+    const durationDays = (expiresMs - issuedMs) / (24 * 60 * 60 * 1000);
+    if (durationDays <= 45) return 'monthly';
+  }
+  return 'annual';
+}
+
 export function getPlanEntitlements(
   plan: LicensePlan,
   customFeatures?: LicenseFeature[]
-): { features: Record<LicenseFeature, boolean>; limits: { maxVus: number; maxRps: number } } {
+): { features: Record<LicenseFeature, boolean>; limits: LicenseLimits } {
   const allFalse: Record<LicenseFeature, boolean> = {
+    protocols_studio: false,
+    unlimited_flows: false,
+    load_standard: false,
     load_high_concurrency: false,
+    frontend_guide: false,
+    multi_persona_security: false,
     executive_audit_report: false,
     ci_junit_gate: false,
     custom_branding: false,
     team_on_premise: false,
   };
 
-  if (plan === 'community') {
-    return {
-      features: allFalse,
-      limits: { maxVus: COMMUNITY_LIMITS.maxVus, maxRps: COMMUNITY_LIMITS.maxRps },
-    };
-  }
+  let features: Record<LicenseFeature, boolean>;
+  let limits: LicenseLimits;
 
-  const features: Record<LicenseFeature, boolean> = {
-    load_high_concurrency: true,
-    executive_audit_report: true,
-    ci_junit_gate: true,
-    custom_branding: plan === 'pro' || plan === 'team' || plan === 'enterprise' || plan === 'trial',
-    team_on_premise: plan === 'team' || plan === 'enterprise',
-  };
+  if (plan === 'community') {
+    features = { ...allFalse };
+    limits = { ...COMMUNITY_LIMITS };
+  } else if (plan === 'lifetime') {
+    features = {
+      ...allFalse,
+      protocols_studio: true,
+      unlimited_flows: true,
+      load_standard: true,
+    };
+    limits = { ...LIFETIME_LIMITS };
+  } else if (plan === 'trial' || plan === 'pro') {
+    features = {
+      protocols_studio: true,
+      unlimited_flows: true,
+      load_standard: true,
+      load_high_concurrency: true,
+      frontend_guide: true,
+      multi_persona_security: true,
+      executive_audit_report: true,
+      ci_junit_gate: true,
+      custom_branding: true,
+      team_on_premise: false,
+    };
+    limits = { ...PRO_LIMITS };
+  } else {
+    // team | enterprise
+    features = {
+      protocols_studio: true,
+      unlimited_flows: true,
+      load_standard: true,
+      load_high_concurrency: true,
+      frontend_guide: true,
+      multi_persona_security: true,
+      executive_audit_report: true,
+      ci_junit_gate: true,
+      custom_branding: true,
+      team_on_premise: true,
+    };
+    limits = { ...PRO_LIMITS };
+  }
 
   if (Array.isArray(customFeatures) && customFeatures.length > 0) {
     for (const key of ALL_LICENSE_FEATURES) {
       features[key] = customFeatures.includes(key);
     }
+    const loadBase = features.load_high_concurrency
+      ? PRO_LIMITS
+      : features.load_standard
+        ? LIFETIME_LIMITS
+        : COMMUNITY_LIMITS;
+    limits = {
+      maxVus: loadBase.maxVus,
+      maxRps: loadBase.maxRps,
+      maxFlows: features.unlimited_flows ? null : COMMUNITY_LIMITS.maxFlows,
+      maxPersonas: features.multi_persona_security ? null : COMMUNITY_LIMITS.maxPersonas,
+    };
   }
 
-  return {
-    features,
-    limits: { maxVus: PRO_LIMITS.maxVus, maxRps: PRO_LIMITS.maxRps },
-  };
+  return { features, limits };
 }
 
 export function signLicensePayload(payload: LicensePayload, privateKeyPem: string): string {
@@ -175,6 +241,7 @@ export function buildCommunityLicenseStatus(trialAvailable: boolean, error?: str
   const ent = getPlanEntitlements('community');
   return {
     plan: 'community',
+    billingCycle: 'free',
     valid: true,
     source: 'community',
     licensedTo: null,
@@ -204,6 +271,7 @@ export function buildLocalTrialStatus(
   if (expired) {
     return {
       ...buildCommunityLicenseStatus(false, 'Your 14-day Pro Trial has expired.'),
+      billingCycle: 'trial',
       email: trial.email,
       licensedTo: trial.organization || trial.email,
       issuedAt: trial.startedAt,
@@ -216,6 +284,7 @@ export function buildLocalTrialStatus(
   const ent = getPlanEntitlements('trial');
   return {
     plan: 'trial',
+    billingCycle: 'trial',
     valid: true,
     source: 'local_trial',
     licensedTo: trial.organization || trial.email,
@@ -244,10 +313,12 @@ export function buildSignedLicenseStatus(
   }
 
   const { payload, expired, daysRemaining } = verified;
+  const billingCycle = inferBillingCycle(payload);
   if (expired) {
     const fallback = getPlanEntitlements('community');
     return {
       plan: 'community',
+      billingCycle,
       valid: false,
       source,
       licensedTo: payload.licensedTo,
@@ -268,6 +339,7 @@ export function buildSignedLicenseStatus(
   const ent = getPlanEntitlements(payload.plan, payload.features);
   return {
     plan: payload.plan,
+    billingCycle,
     valid: true,
     source,
     licensedTo: payload.licensedTo,

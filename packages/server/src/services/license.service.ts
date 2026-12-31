@@ -5,7 +5,7 @@ import {
   buildSignedLicenseStatus,
   verifyLicenseKey,
 } from '@qawire/core';
-import type { LicenseFeature, LicenseStatus } from '@qawire/shared';
+import { LIFETIME_LIMITS, type LicenseFeature, type LicenseLimits, type LicenseStatus } from '@qawire/shared';
 import { db } from '../db/index.js';
 import { settings } from '../db/schema.js';
 
@@ -30,7 +30,7 @@ export class LicenseRequiredError extends Error {
   code = 'LICENSE_REQUIRED';
   feature: LicenseFeature;
   plan: string;
-  limits: { maxVus: number; maxRps: number };
+  limits: LicenseLimits;
 
   constructor(
     message: string,
@@ -158,7 +158,7 @@ export class LicenseService {
 
     const message =
       customMessage ||
-      `Feature "${feature}" requires Qawire Pro, Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.`;
+      `Feature "${feature}" requires Qawire Pro Monthly/Annual (All-Access), Team, Enterprise, or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.`;
     throw new LicenseRequiredError(message, feature, status);
   }
 
@@ -170,10 +170,43 @@ export class LicenseService {
     const overRps = typeof requestedRps === 'number' && requestedRps > status.limits.maxRps;
 
     if (overVus || overRps) {
+      const requiresHigh =
+        requestedVus > LIFETIME_LIMITS.maxVus ||
+        (typeof requestedRps === 'number' && requestedRps > LIFETIME_LIMITS.maxRps) ||
+        status.plan === 'lifetime';
+      const requiredFeature: LicenseFeature = requiresHigh ? 'load_high_concurrency' : 'load_standard';
+      const tierLabel = status.plan === 'lifetime' ? 'Lifetime' : 'Community Edition';
+      const upgradeHint = requiresHigh
+        ? 'Upgrade to Qawire Pro Monthly/Annual (All-Access) or start a free 14-day Trial to unlock up to 500 VUs / 10,000 RPS.'
+        : 'Unlock up to 100 VUs / 1,000 RPS with Qawire Lifetime (one-time), or 500 VUs / 10,000 RPS with Pro Monthly/Annual (All-Access).';
       const message =
-        `Community Edition supports up to ${status.limits.maxVus} VUs and ${status.limits.maxRps} RPS. ` +
-        `Start a free 14-day Pro Trial or activate a license in Settings → License & Plan to unlock high-concurrency load testing.`;
-      throw new LicenseRequiredError(message, 'load_high_concurrency', status);
+        `${tierLabel} supports up to ${status.limits.maxVus} VUs and ${status.limits.maxRps} RPS. ` +
+        `${upgradeHint} Visit Settings → License & Plan.`;
+      throw new LicenseRequiredError(message, requiredFeature, status);
+    }
+  }
+
+  async assertFlowLimit(existingFlowCount: number): Promise<void> {
+    const status = await this.getStatus();
+    if (status.features.unlimited_flows || status.limits.maxFlows === null) return;
+
+    if (existingFlowCount >= status.limits.maxFlows) {
+      const message =
+        `Community Edition supports up to ${status.limits.maxFlows} Business Flows per project. ` +
+        `Unlock unlimited flows with Qawire Lifetime (one-time) or Pro Monthly/Annual (All-Access). Visit Settings → License & Plan.`;
+      throw new LicenseRequiredError(message, 'unlimited_flows', status);
+    }
+  }
+
+  async assertMultiPersonaAccess(configuredPersonasCount: number, hasSecondaryAuth = false): Promise<void> {
+    const status = await this.getStatus();
+    if (status.features.multi_persona_security || status.limits.maxPersonas === null) return;
+
+    if (configuredPersonasCount > status.limits.maxPersonas || hasSecondaryAuth) {
+      const message =
+        `Multi-Persona RBAC/IDOR security execution (more than ${status.limits.maxPersonas} persona or secondaryAuthConfig) ` +
+        `requires Qawire Pro Monthly/Annual (All-Access) or an active 14-day Pro Trial. Visit Settings → License & Plan to unlock.`;
+      throw new LicenseRequiredError(message, 'multi_persona_security', status);
     }
   }
 }

@@ -2,6 +2,7 @@ import fs from 'fs';
 import chalk from 'chalk';
 import { WebSocketRunner } from '@qawire/core';
 import type { WebSocketStep, WebSocketTestSpec } from '@qawire/shared';
+import { assertCliFeature } from '../utils/license.js';
 
 function parseHeaders(items: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};
@@ -25,6 +26,11 @@ export async function wsCommand(
     json?: boolean;
   }
 ) {
+  assertCliFeature(
+    'protocols_studio',
+    'gRPC & WebSocket/SignalR Studio',
+    'Qawire Lifetime (one-time) or Pro Monthly/Annual (All-Access)'
+  );
   let spec: WebSocketTestSpec;
 
   if (opts.spec) {

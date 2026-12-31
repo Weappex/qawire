@@ -1,6 +1,7 @@
 import fs from 'fs';
 import chalk from 'chalk';
 import { GrpcRunner, ProtoParser } from '@qawire/core';
+import { assertCliFeature } from '../utils/license.js';
 
 function parseMeta(items: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};
@@ -27,6 +28,11 @@ export async function grpcCommand(
     json?: boolean;
   }
 ) {
+  assertCliFeature(
+    'protocols_studio',
+    'gRPC & WebSocket/SignalR Studio',
+    'Qawire Lifetime (one-time) or Pro Monthly/Annual (All-Access)'
+  );
   const metadata = parseMeta(opts.meta);
 
   if (opts.list || !serviceMethod) {

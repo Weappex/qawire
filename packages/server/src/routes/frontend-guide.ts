@@ -4,12 +4,30 @@ import {
   GenerateFrontendGuideSchema,
 } from '@qawire/shared';
 import { frontendGuideService } from '../services/frontend-guide.service.js';
+import { licenseService } from '../services/license.service.js';
+
+const FRONTEND_GUIDE_LICENSE_MSG =
+  'Post-Test Frontend Integration Guide & Live Prototype requires Qawire Pro Monthly/Annual (All-Access) or a 14-day Pro Trial. Visit Settings → License & Plan to unlock.';
 
 export const frontendGuideRoutes: FastifyPluginAsync = async (app) => {
   // POST /api/projects/:id/frontend-guide — Generate & persist a Frontend Implementation Guide
   app.post<{ Params: { id: string } }>(
     '/api/projects/:id/frontend-guide',
     async (req, reply) => {
+      try {
+        await licenseService.assertFeature('frontend_guide', FRONTEND_GUIDE_LICENSE_MSG);
+      } catch (err: any) {
+        return reply.status(err?.statusCode || 402).send({
+          success: false,
+          error: {
+            code: err?.code || 'LICENSE_REQUIRED',
+            message: err?.message || FRONTEND_GUIDE_LICENSE_MSG,
+            feature: err?.feature,
+            plan: err?.plan,
+          },
+        });
+      }
+
       const parsed = GenerateFrontendGuideSchema.safeParse(req.body || {});
       if (!parsed.success) {
         return reply.status(400).send({
@@ -67,6 +85,20 @@ export const frontendGuideRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: string; gid: string }; Querystring: { format?: string; stack?: string } }>(
     '/api/projects/:id/frontend-guide/:gid/export',
     async (req, reply) => {
+      try {
+        await licenseService.assertFeature('frontend_guide', FRONTEND_GUIDE_LICENSE_MSG);
+      } catch (err: any) {
+        return reply.status(err?.statusCode || 402).send({
+          success: false,
+          error: {
+            code: err?.code || 'LICENSE_REQUIRED',
+            message: err?.message || FRONTEND_GUIDE_LICENSE_MSG,
+            feature: err?.feature,
+            plan: err?.plan,
+          },
+        });
+      }
+
       const parsed = FrontendGuideExportQuerySchema.safeParse({
         format: req.query.format || 'html',
         stack: req.query.stack || undefined,

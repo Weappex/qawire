@@ -1,8 +1,24 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ProtocolType } from '@qawire/shared';
 import { protocolService } from '../services/protocol.service.js';
+import { LicenseRequiredError, licenseService } from '../services/license.service.js';
+
+const PROTOCOLS_LICENSE_MSG =
+  'gRPC & WebSocket/SignalR Studio requires Qawire Lifetime (one-time) or Pro Monthly/Annual (All-Access). Visit Settings → License & Plan to unlock.';
 
 function handleServiceError(err: any, reply: any) {
+  if (err instanceof LicenseRequiredError || err?.code === 'LICENSE_REQUIRED') {
+    return reply.status(err?.statusCode || 402).send({
+      success: false,
+      error: {
+        code: 'LICENSE_REQUIRED',
+        message: err?.message || PROTOCOLS_LICENSE_MSG,
+        feature: err?.feature,
+        plan: err?.plan,
+        limits: err?.limits,
+      },
+    });
+  }
   if (err?.name === 'ZodError') {
     return reply.status(400).send({
       success: false,
@@ -90,6 +106,7 @@ export const protocolRoutes: FastifyPluginAsync = async (app) => {
     '/api/projects/:id/protocols/ws/run',
     async (req, reply) => {
       try {
+        await licenseService.assertFeature('protocols_studio', PROTOCOLS_LICENSE_MSG);
         const data = await protocolService.runWebSocketTest(req.params.id, req.body || {});
         return reply.send({ success: true, data });
       } catch (err) {
@@ -126,6 +143,7 @@ export const protocolRoutes: FastifyPluginAsync = async (app) => {
     '/api/projects/:id/protocols/discover',
     async (req, reply) => {
       try {
+        await licenseService.assertFeature('protocols_studio', PROTOCOLS_LICENSE_MSG);
         const data = await protocolService.discoverProtocols(req.params.id, req.body);
         return reply.send({ success: true, data });
       } catch (err) {
@@ -138,6 +156,7 @@ export const protocolRoutes: FastifyPluginAsync = async (app) => {
     '/api/projects/:id/protocols/generate-ai',
     async (req, reply) => {
       try {
+        await licenseService.assertFeature('protocols_studio', PROTOCOLS_LICENSE_MSG);
         const data = await protocolService.generateProtocolTests(req.params.id, req.body);
         return reply.send({ success: true, data });
       } catch (err) {
@@ -174,6 +193,7 @@ export const protocolRoutes: FastifyPluginAsync = async (app) => {
     '/api/projects/:id/protocols/grpc/inspect',
     async (req, reply) => {
       try {
+        await licenseService.assertFeature('protocols_studio', PROTOCOLS_LICENSE_MSG);
         const data = await protocolService.inspectGrpcServices(req.params.id, req.body);
         return reply.send({ success: true, data });
       } catch (err) {
@@ -186,6 +206,7 @@ export const protocolRoutes: FastifyPluginAsync = async (app) => {
     '/api/projects/:id/protocols/grpc/run',
     async (req, reply) => {
       try {
+        await licenseService.assertFeature('protocols_studio', PROTOCOLS_LICENSE_MSG);
         const data = await protocolService.runGrpcTest(req.params.id, req.body || {});
         return reply.send({ success: true, data });
       } catch (err) {

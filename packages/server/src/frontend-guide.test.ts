@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { signLicensePayload } from '@qawire/core';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
@@ -11,8 +13,30 @@ process.env.NODE_ENV = 'test';
 describe('Qawire Frontend Guide REST API', () => {
   let app: FastifyInstance;
   let projectId: string;
+  let prevPublicKey: string | undefined;
+  let prevLicenseKey: string | undefined;
 
   beforeAll(async () => {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    prevPublicKey = process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    prevLicenseKey = process.env.QAWIRE_LICENSE_KEY;
+    process.env.QAWIRE_LICENSE_PUBLIC_KEY = publicKey;
+    process.env.QAWIRE_LICENSE_KEY = signLicensePayload(
+      {
+        v: 1,
+        id: 'lic_test_fguide',
+        plan: 'pro',
+        billingCycle: 'annual',
+        licensedTo: 'Frontend Guide Test',
+        issuedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 365 * 86400000).toISOString(),
+      },
+      privateKey
+    );
+
     const initMod = await import('./db/init.js');
     const appMod = await import('./app.js');
     await initMod.initializeDatabase();
@@ -44,6 +68,10 @@ describe('Qawire Frontend Guide REST API', () => {
 
   afterAll(async () => {
     await app?.close();
+    if (prevPublicKey === undefined) delete process.env.QAWIRE_LICENSE_PUBLIC_KEY;
+    else process.env.QAWIRE_LICENSE_PUBLIC_KEY = prevPublicKey;
+    if (prevLicenseKey === undefined) delete process.env.QAWIRE_LICENSE_KEY;
+    else process.env.QAWIRE_LICENSE_KEY = prevLicenseKey;
     for (const suffix of ['', '-wal', '-shm']) {
       const f = `${tempDbPath}${suffix}`;
       if (fs.existsSync(f)) fs.unlinkSync(f);

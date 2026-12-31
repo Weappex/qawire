@@ -21,6 +21,7 @@ import {
 } from '../services/analysis.service.js';
 import { resolveEffectiveExecutionContext } from '../services/environment.service.js';
 import { isRunCancelled, clearRunCancellation } from '../services/run-registry.js';
+import { LicenseRequiredError, licenseService } from '../services/license.service.js';
 
 interface FlowStepInput {
   endpointId?: string;
@@ -311,6 +312,28 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
         success: false,
         error: { code: 'VALIDATION_ERROR', message: 'Flow name and at least one step are required' },
       });
+    }
+
+    try {
+      const existingFlows = await db
+        .select({ id: businessFlows.id })
+        .from(businessFlows)
+        .where(eq(businessFlows.projectId, id));
+      await licenseService.assertFlowLimit(existingFlows.length);
+    } catch (err: any) {
+      if (err instanceof LicenseRequiredError || err?.code === 'LICENSE_REQUIRED') {
+        return reply.status(err?.statusCode || 402).send({
+          success: false,
+          error: {
+            code: 'LICENSE_REQUIRED',
+            message: err?.message,
+            feature: err?.feature,
+            plan: err?.plan,
+            limits: err?.limits,
+          },
+        });
+      }
+      throw err;
     }
 
     const flowId = createId('flow');
@@ -921,6 +944,29 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
+      const existingConfig = (project.config as any) || {};
+      const effectiveCtx = resolveEffectiveExecutionContext(project, req.body?.env);
+      try {
+        await licenseService.assertMultiPersonaAccess(
+          effectiveCtx.personas?.length || 0,
+          Boolean(effectiveCtx.secondaryAuthConfig)
+        );
+      } catch (err: any) {
+        if (err instanceof LicenseRequiredError || err?.code === 'LICENSE_REQUIRED') {
+          return reply.status(err?.statusCode || 402).send({
+            success: false,
+            error: {
+              code: 'LICENSE_REQUIRED',
+              message: err?.message,
+              feature: err?.feature,
+              plan: err?.plan,
+              limits: err?.limits,
+            },
+          });
+        }
+        throw err;
+      }
+
       const runId = createId('run');
       await db.insert(testRuns).values({
         id: runId,
@@ -933,8 +979,6 @@ export const flowRoutes: FastifyPluginAsync = async (app) => {
         config: project.config || {},
       });
 
-      const existingConfig = (project.config as any) || {};
-      const effectiveCtx = resolveEffectiveExecutionContext(project, req.body?.env);
       const initialVariables = effectiveCtx.initialVariables;
       const execSettings = await getActiveExecutionSettings(existingConfig);
       const executionEngine = new ExecutionEngine();

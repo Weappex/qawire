@@ -52,12 +52,12 @@ Most teams juggle 3–4 disconnected tools: a REST client, a separate gRPC tool,
 | :--- | :---: | :---: | :---: | :---: |
 | 100% Local-First (No Cloud Sync Required) | Yes (SQLite) | Cloud-first | Yes (Git files) | CLI |
 | REST + OpenAPI / Postman / GraphQL | Yes | Yes | Yes | Scripted |
-| gRPC Reflection (`v1`/`v1alpha`) + Service Tree | Yes | Partial | Beta | Plugin/JS |
-| ASP.NET Core SignalR (`0x1E`) Framing | Native | Manual | No | Scripted |
-| Built-in Load Testing (`P50/P95/P99` + SSE UI) | Yes (Pro > 15 VUs) | Cloud Add-on | No | Yes (Best-in-class CLI) |
-| Multi-Persona Stateful Flow Chaining | Yes | Manual Scripts | Manual Scripts | Scripted |
-| Post-Test Frontend Guide & Live Prototype | Yes | No | No | No |
-| Zero-LLM MCP Server for AI Agents | **47 tools** | Limited | No | No |
+| gRPC Reflection (`v1`/`v1alpha`) + Service Tree | Lifetime / Pro (14d Trial) | Partial | Beta | Plugin/JS |
+| ASP.NET Core SignalR (`0x1E`) Framing | Native (Lifetime / Pro) | Manual | No | Scripted |
+| Built-in Load Testing (`P50/P95/P99` + SSE UI) | Yes (15 Free · 100 Lifetime · 500 Pro) | Cloud Add-on | No | Yes (Best-in-class CLI) |
+| Multi-Persona Stateful Flow Chaining | 2 Flows Free · Multi-Persona Pro | Manual Scripts | Manual Scripts | Scripted |
+| Post-Test Frontend Guide & Live Prototype | Pro / Trial | No | No | No |
+| Zero-LLM MCP Server for AI Agents | **47 tools** + QuickJS Code Mode | Limited | No | No |
 | Print-Ready Executive Audit Report | Pro / Trial | No | No | External |
 
 *Note: If you only need distributed cloud load generation across dozens of regions, k6 is purpose-built for that. Qawire shines when one team wants functional QA, security, gRPC, SignalR, local load testing, and AI-agent tooling in one self-hosted platform.*
@@ -255,18 +255,19 @@ Sandbox guardrails (`quickjs-emscripten` WASM): zero host globals (`fs`, `fetch`
 ## Verification & Development
 
 ```bash
-pnpm build   # Builds all 6 packages cleanly
-pnpm test    # Runs Vitest suites across @qawire/core (66), @qawire/server (39), and @qawire/mcp (10)
+pnpm build   # Builds all 7 packages cleanly
+pnpm test    # Runs 136 Vitest tests across @qawire/core (74), @qawire/server (44), @qawire/mcp (15), and @qawire/sdk (3)
 ```
 
 ---
 
 ## Open-Core Licensing & Commercial Options
 
-Qawire uses a transparent **Open-Core / Dual-License** model:
+Qawire uses a transparent **Open-Core / Dual-License** model with both a **one-time Lifetime** option and **Monthly / Annual All-Access** plans:
 
-- **Community Edition (`AGPL-3.0-or-later`):** Free forever with no account required — full REST, gRPC, WebSocket/SignalR, Frontend Guide, 47 MCP tools, and load testing up to **15 VUs / 50 RPS**.
-- **Pro Trial (14 Days, Offline):** Activate inside **Settings → License & Plan** (`/settings#license`) to evaluate unlimited load concurrency, client-branded **Executive HTML/Print-PDF Audit Reports**, and **CI JUnit XML** export.
-- **Pro / Team / Enterprise Commercial Licenses:** Offline **Ed25519-signed** license keys (`QAWIRE1....`) — zero phone-home telemetry, safe for air-gapped networks, and commercial closed-source rights without AGPL obligations.
+- **Community Edition (`AGPL-3.0-or-later`):** Free forever with no account required — REST discovery (OpenAPI, Postman, GraphQL, Code Scan), single-persona functional tests & auto-refine, up to **2 Business Flows**, **47 Zero-LLM MCP tools** (+ QuickJS-WASM Code Mode), HTML/Markdown/JSON reports, and load testing up to **15 VUs / 50 RPS**.
+- **Lifetime (One-Time Perpetual Key):** Pay once, keep forever — unlocks **gRPC & WebSocket/SignalR Studios**, **unlimited Business Flows**, load testing up to **100 VUs / 1,000 RPS**, and commercial rights without AGPL obligations.
+- **Pro Monthly / Annual (All-Access) & 14-Day Offline Trial:** Lower recurring price with **every feature unlocked** — high-concurrency load testing (**500 VUs / 10,000 RPS**), **Multi-Persona RBAC/IDOR security**, **Post-Test Frontend Integration Guides & Live Prototype**, client-branded **Executive HTML/Print-PDF Audit Reports**, and **CI/CD JUnit XML** gates. Start a local 14-day Trial inside **Settings → License & Plan** (`/settings#license`) with zero credit card or cloud signup.
+- **Team & Enterprise:** Everything in Pro plus `team_on_premise` commercial deployment rights, air-gapped Docker support, and offline **Ed25519-signed** license keys (`QAWIRE1....`) with zero phone-home telemetry.
 
 See [`LICENSE`](./LICENSE) and [`COMMERCIAL-LICENSE.md`](./COMMERCIAL-LICENSE.md) for full details.

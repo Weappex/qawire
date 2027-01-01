@@ -10,6 +10,7 @@
 
 > **One local-first workbench for contract discovery, stateful multi-persona security testing, gRPC (`v1`/`v1alpha`), WebSocket/SignalR (`0x1E`), high-concurrency load benchmarks, post-test frontend integration guides, and 47 Zero-LLM MCP tools for AI coding agents.**
 
+[![Website](https://img.shields.io/badge/Website-qawire.weappex.com-0ea5e9.svg)](https://qawire.weappex.com/)
 [![Node >= 22](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
 [![MCP Tools](https://img.shields.io/badge/MCP%20Tools-47%20Zero--LLM-0284c7.svg)](#mcp-server-47-zero-llm-tools)
@@ -271,3 +272,5 @@ Qawire uses a transparent **Open-Core / Dual-License** model with both a **one-t
 - **Team & Enterprise:** Everything in Pro plus `team_on_premise` commercial deployment rights, air-gapped Docker support, and offline **Ed25519-signed** license keys (`QAWIRE1....`) with zero phone-home telemetry.
 
 See [`LICENSE`](./LICENSE) and [`COMMERCIAL-LICENSE.md`](./COMMERCIAL-LICENSE.md) for full details.
+
+Website: [qawire.weappex.com](https://qawire.weappex.com/) · Commercial & licensing inquiries: [sales@qawire.weappex.com](mailto:sales@qawire.weappex.com)

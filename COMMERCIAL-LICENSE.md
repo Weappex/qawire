@@ -35,4 +35,4 @@ QAWIRE_LICENSE_KEY=QAWIRE1.<payload>.<signature>
 
 ## Commercial Inquiries & Audits
 
-For Lifetime, Pro (Monthly/Annual), Team, or Enterprise On-Premise licenses — or dedicated API/gRPC/SignalR/Load readiness audits — contact the Qawire maintainer.
+For Lifetime, Pro (Monthly/Annual), Team, or Enterprise On-Premise licenses — or dedicated API/gRPC/SignalR/Load readiness audits — visit [qawire.weappex.com](https://qawire.weappex.com/) or email [sales@qawire.weappex.com](mailto:sales@qawire.weappex.com).
